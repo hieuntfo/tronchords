@@ -719,7 +719,7 @@ details p{margin:.6em 0 .2em;color:var(--ink2)}
 .drop-ly[open] summary{opacity:1}
 .drop-ly textarea{width:100%;min-height:150px;margin-top:8px;border-radius:14px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:inherit;font:15px/1.5 inherit;padding:12px 14px;resize:vertical}
 .drop-ly textarea:focus{outline:2px solid var(--accent);outline-offset:1px}
-.drop-ly p{margin:8px 2px 0;font-size:.8rem;opacity:.72;line-height:1.45}
+.drop-ly p{margin:8px 2px 0;font-size:.8rem;color:var(--studio-ink2);line-height:1.45}
 .as-bar{display:flex;align-items:center;gap:12px;margin:0 0 14px;padding:10px 14px;border-radius:14px;background:var(--accent-soft)}
 .as-bar[hidden]{display:none}
 .as-bar .bar{flex:0 0 160px;height:6px;border-radius:99px;background:rgba(0,0,0,.08);overflow:hidden}
