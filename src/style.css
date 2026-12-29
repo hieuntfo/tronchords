@@ -295,7 +295,7 @@ a.tag{text-decoration:none;color:var(--accent-ink)}
 .sheet .sec:first-child,.ly-tools+.sec,.ly-empty+.sec,.ly-plain+.sec{margin-top:.2em}
 .sheet .chorus{border-left:3px solid var(--line2);padding-left:16px;margin-left:-19px}
 .sheet .cm{color:var(--ink2);font-style:italic;font-size:.88em;margin:0 0 1em}
-.sheet .ln.chips{gap:.5em;margin-bottom:1.1em}
+.sheet .ln.chips{gap:.45em;margin-bottom:.7em;align-items:center}
 .sheet .ln.chips .ch{margin:0}
 .sheet .ln.barrow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;align-items:stretch;padding:0;margin:0 0 6px;border-radius:0}
 .sheet .ln.barrow::before{display:none}
@@ -304,7 +304,7 @@ a.tag{text-decoration:none;color:var(--accent-ink)}
 .sheet .bcell .cont{color:var(--ink3);font-weight:700;padding-left:.3em}
 .sheet .bcell .bt{color:var(--ink3);opacity:.55;font-weight:700;padding:0 .12em}
 .sheet .bcell .nc{color:var(--ink3);font-size:.8em;font-weight:700}
-.sheet .bcell .rep{margin-left:auto;font-size:.74em;font-weight:800;color:var(--accent-ink);background:var(--accent-soft);border-radius:999px;padding:0 .5em}
+.sheet .ln.chips .rep,.sheet .bcell .rep{margin-left:auto;font-size:.74em;font-weight:800;color:var(--accent-ink);background:var(--accent-soft);border-radius:999px;padding:0 .5em}
 .sheet .ln.barrow.cp .bcell{gap:.15em .25em}
 .sheet .bcell.cur{border-color:var(--ink);background:var(--paper)}
 .sheet .ln.barrow.cur{background:none}
@@ -688,3 +688,9 @@ details p{margin:.6em 0 .2em;color:var(--ink2)}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+
+/* Kho mở: chord-only notice */
+.open-note{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:0 0 14px;padding:12px 16px;border-radius:14px;background:var(--accent-soft);color:var(--ink)}
+.open-note p{margin:0;flex:1 1 320px;font-size:.92rem;line-height:1.5}
+.open-note .btn{flex:none}
+.sheet-bar[hidden],.legend[hidden]{display:none}

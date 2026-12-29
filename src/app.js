@@ -518,6 +518,8 @@
     S.mode = 'sheet';
     $('#sheet-tabs').hidden = !song.timeline;
     $('#s-lyrics').hidden = !song.timeline;
+    $('#legend').hidden = !song.timeline; $('#open-note').hidden = !song.open;
+    $('.sheet-bar').hidden = !song.timeline;
     $('#s-edit').textContent = song.timeline ? 'Đổi sang bản ChordPro' : 'Sửa bản soạn';
     $$('#sheet-tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === S.mode));
     renderSong();
@@ -530,7 +532,8 @@
     const sounding = TT.name((k.root + S.tr + 120) % 12, k.minor ? 'm' : '', -1, TT.prefersFlats((k.root + S.tr + 120) % 12, k.minor));
     const tags = [];
     const kk = kAttr(s.key);
-    tags.push(`<span class="tag key ${kk.c}" style="${kk.s}">Tông <b>${esc(s.key)}</b>${s.source === 'analysis' ? ` <span style="font-weight:500">(hoặc ${esc(rel)})</span>` : ''}</span>`);
+    const keyShow = TT.name(k.root, k.minor ? 'm' : '', -1, flats);
+    tags.push(`<span class="tag key ${kk.c}" style="${kk.s}">Tông <b>${esc(keyShow)}</b>${s.source === 'analysis' ? ` <span style="font-weight:500">(hoặc ${esc(rel)})</span>` : ''}</span>`);
     if (S.tr || S.capo) tags.push(`<span class="tag">Đang hát ở <b>${esc(sounding)}</b>${S.capo ? ` · capo ${S.capo}, bấm thế ${esc(TT.name(shapeKeyRoot(), k.minor ? 'm' : '', -1, flatsNow()))}` : ''}</span>`);
     tags.push(`<span class="tag"><b>${s.bpm || '–'}</b> BPM</span><span class="tag">Nhịp <b>${esc(s.time || '4/4')}</b></span>`);
     if (s.artist) tags.push(`<span class="tag">${esc(s.artist)}</span>`);
@@ -545,7 +548,7 @@
     if (s.ytWatch && /^https:\/\/www\.youtube\.com\//.test(s.ytWatch)) tags.push(`<a class="tag" href="${esc(s.ytWatch)}" target="_blank" rel="noopener">Nguồn: YouTube ↗</a>`);
     $('#s-meta').innerHTML = tags.join('');
     $('#c-tr').textContent = (S.tr > 0 ? '+' : '') + S.tr; $('#c-capo').textContent = S.capo;
-    $('#c-key-now').innerHTML = S.tr || S.capo ? `hát ở <b>${esc(sounding)}</b>${S.capo ? `, bấm thế <b>${esc(TT.name(shapeKeyRoot(), k.minor ? 'm' : '', -1, flatsNow()))}</b>` : ''}` : `tông gốc <b>${esc(s.key)}</b>`;
+    $('#c-key-now').innerHTML = S.tr || S.capo ? `hát ở <b>${esc(sounding)}</b>${S.capo ? `, bấm thế <b>${esc(TT.name(shapeKeyRoot(), k.minor ? 'm' : '', -1, flatsNow()))}</b>` : ''}` : `tông gốc <b>${esc(TT.name(k.root, k.minor ? 'm' : '', -1, flats))}</b>`;
     const sug = TT.suggestCapo(rawChords().map(c => TT.transpose(TT.simplify(c, S.level), S.tr)));
     $('#c-capo-sug').textContent = sug !== S.capo ? `Gợi ý capo ${sug}` : '';
     $('#c-capo-sug').dataset.v = sug;
@@ -640,6 +643,11 @@
           }
           while (cells.length && !cells[cells.length - 1].length) cells.pop();
           html += `<div class="ln barrow cp" data-li="${li++}">` + cells.map((c, i) => `<div class="bcell">${c.some(x => x.includes('class="ch') || x.includes('class="nc')) ? c.join('') : '<span class="cont">–</span>'}${rep && i === cells.length - 1 ? `<span class="rep">×${rep[1]}</span>` : ''}</div>`).join('') + '</div>';
+          continue;
+        }
+        // a line of chords with no words ("[Gb] [Ebm] [Abm7] [Db] (x2)") -> one compact row of chords
+        if (b.segs.some(sg => sg.chord) && b.segs.every(sg => /^\s*$/.test(sg.text.replace(/\(x\d+\)\s*$/, '')))) {
+          html += `<div class="ln chips" data-li="${li++}">` + b.segs.filter(sg => sg.chord).map(sg => TT.parseChord(sg.chord) ? chordSpan(sg.chord, `data-oi="${oi++}" data-raw="${esc(sg.chord)}"`) : `<span class="ch">${esc(sg.chord)}</span>`).join('') + (rep ? `<span class="rep">×${rep[1]}</span>` : '') + '</div>';
           continue;
         }
         html += `<div class="ln${bars ? ' bars' : ''}" data-li="${li++}">` + b.segs.map(sg => {
@@ -1274,6 +1282,20 @@
       openEditor(s); return;
     }
     openEditor(S.song);
+  });
+  $('#open-lyr').addEventListener('click', () => {
+    const base = S.song;
+    modal(`<h3>Dán bản có lời</h3><p class="muted small">Dán bản hợp âm có lời mà bạn tự soạn hoặc được phép dùng. Nhận cả hai kiểu: hợp âm nằm trên dòng lời, hoặc ChordPro như <code>[Am]Em đi về</code>. TRÒN lưu bản này vào Bài của tôi trên máy bạn, không đăng công khai.</p>
+      <textarea id="ol-in" spellcheck="false" placeholder="G           D\nCâu hát thứ nhất…"></textarea>
+      <div class="row wrap" style="margin-top:12px;justify-content:flex-end"><button class="btn" data-close>Huỷ</button><button class="btn primary" id="ol-ok">Lưu và mở</button></div>`);
+    $('#ol-ok').onclick = () => {
+      const raw = $('#ol-in').value.trim(); if (!raw) return toast('Chưa có gì để lưu.');
+      const text = DBM.chordsOverToChordPro(raw.slice(0, 30000), TT.parseChord);
+      if (!/\[[^\]\n]+\]/.test(text)) return toast('Chưa thấy hợp âm nào. Đặt hợp âm trên dòng lời hoặc trong ngoặc vuông.');
+      const s = { id: 'u' + Date.now(), source: 'user', title: base.title, artist: base.artist, key: base.key, bpm: base.bpm, time: base.time, text, saved: Date.now() };
+      const list = store.get('songs', []); list.unshift(s); store.set('songs', list);
+      closeModal(); openSong(JSON.parse(JSON.stringify(s))); toast('Đã lưu vào Bài của tôi.', 3500);
+    };
   });
   function openEditor(song) {
     modal(`<h3>Sửa bản soạn (ChordPro)</h3><p class="muted small">Đặt hợp âm trong ngoặc vuông ngay trước chữ: <code>[Am]Em đi về</code>. Dòng chỉ có nhịp: <code>[C] . . . [G] . . .</code>. Điệp khúc đặt giữa <code>{soc}</code> và <code>{eoc}</code>.</p>
