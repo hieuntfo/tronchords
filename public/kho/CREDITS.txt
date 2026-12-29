@@ -1,0 +1,11 @@
+Kho mở của TRÒN Chords — bản hợp âm (không có lời), đổi sang ChordPro.
+
+Nguồn: ChoCo: the Chord Corpus — de Berardinis J., Meroño-Peñuela A., Poltronieri A., Presutti V. (2023).
+"ChoCo: a Chord Corpus and a Data Transformation Workflow for Musical Harmony Knowledge Graphs".
+Scientific Data 10, 641. https://doi.org/10.1038/s41597-023-02410-w — https://github.com/smashub/choco
+Giấy phép: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/) cho các bộ dùng ở đây:
+McGill Billboard, Isophonics, Robbie Williams, USPop2002, Real Book, Wikifonia, Nottingham.
+Không dùng các bộ CC BY-NC-SA (Chordify Annotator Subjectivity, Mozart Piano Sonatas, JAAH).
+
+Thay đổi của TRÒN: chia ô nhịp và đoạn, đặt tên đoạn tiếng Việt, rút tên hợp âm phức tạp về loại gần nhất,
+bỏ bản trùng tên, sửa nhãn tông khi tông chủ được chơi chủ yếu bằng hợp âm trưởng hoặc thứ.

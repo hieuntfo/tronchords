@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TRÒN Chords — Hợp âm cho mọi bài hát</title>
+<meta name="claude:search" content="TRÒN Chords là công cụ soạn hợp âm: thả file nhạc, thu qua micro hoặc dán link YouTube để máy nhận hợp âm, tông, nhịp, dạng sóng, rồi chuyển tông, capo, tự cuộn và đàn theo với dock phát nhạc kiểu studio. Mỗi hợp âm mang một màu theo vòng quãng năm, có sơ đồ bấm guitar, ukulele, piano, khuông nhạc, máy lên dây, máy nhịp và nhạc lý. Giống Chordify, Ultimate Guitar, Hợp Âm Chuẩn, giao diện tiếng Việt, nền giấy ấm với dock tối và điểm nhấn đỏ cam.">
+<meta name="description" content="TRÒN Chords: thả bài hát là có hợp âm theo từng phách. Chuyển tông, capo, tự cuộn, sơ đồ bấm guitar, ukulele, piano, lên dây và nhạc lý.">
+<meta name="theme-color" content="#16120F">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='22' fill='none' stroke='%23F0532F' stroke-width='9'/%3E%3Ccircle cx='32' cy='32' r='5' fill='%23F0532F'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/be-vietnam-pro@5.2.8/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/be-vietnam-pro@5.2.8/500.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/be-vietnam-pro@5.2.8/700.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/be-vietnam-pro@5.2.8/800.css">
+<style>/*STYLE*/</style>
+</head>
+<body>
+<!-- icon sprite -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" fill="currentColor"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="5" width="4.2" height="14" rx="1.2" fill="currentColor"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.2" fill="currentColor"/></symbol>
+    <symbol id="i-restart" viewBox="0 0 24 24"><path d="M6 5v14M18 6.2v11.6a.8.8 0 0 1-1.25.66L9 13a1.2 1.2 0 0 1 0-2l7.75-5.46A.8.8 0 0 1 18 6.2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="16" cy="7" r="2.3" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="10" cy="17" r="2.3" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="18.5" cy="12" r="1.8" fill="currentColor"/></symbol>
+    <symbol id="i-save" viewBox="0 0 24 24"><path d="M6 4h9l3 3v13H6z M9 4v5h6V4 M9 20v-6h6v6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></symbol>
+    <symbol id="i-lyrics" viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="18" cy="17.5" r="2" fill="currentColor"/><path d="M20 17.5V12.5" stroke="currentColor" stroke-width="1.8"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z M14 3v5h5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><circle cx="10.5" cy="16" r="1.8" fill="currentColor"/><path d="M12.3 16v-5.2l3 .9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 1 0 5.66 5.66l1-1" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
+    <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z M13.5 6.5l4 4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></symbol>
+    <symbol id="i-tab" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M3 9h18" stroke="currentColor" stroke-width="1.9"/><path d="M9 15l2-3 2 2 2-3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-tuner" viewBox="0 0 24 24"><path d="M4.5 16a8 8 0 1 1 15 0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M12 16l3.5-6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="16" r="1.6" fill="currentColor"/></symbol>
+    <symbol id="i-metro" viewBox="0 0 24 24"><path d="M9 3h6l4 18H5z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M12 16l5-9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M7 16h10" stroke="currentColor" stroke-width="1.6"/></symbol>
+    <symbol id="i-ring" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="12" cy="12" r="2" fill="currentColor"/></symbol>
+    <symbol id="i-shelf" viewBox="0 0 24 24"><path d="M5 4v16M9.5 4v16M14 5l4 14.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M9.6 9.5a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .8-1 1.5v.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><circle cx="12" cy="17" r="1.1" fill="currentColor"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 13.5A8 8 0 1 1 10.5 4a6.3 6.3 0 0 0 9.5 9.5z" fill="currentColor"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+    <symbol id="i-vol" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  </defs>
+</svg>
+
+<header class="top">
+  <div class="top-in">
+    <a class="brand" href="#soan" data-go="compose" aria-label="TRÒN Chords — trang chủ"><!--LOGO--></a>
+    <nav class="tabs" aria-label="Chức năng">
+      <button data-go="compose" class="on">Soạn hợp âm</button>
+      <button data-go="song" id="tab-song" hidden>Bài đang mở</button>
+      <button data-go="library">Kho bài</button>
+      <button data-go="tuner">Lên dây</button>
+      <button data-go="metro">Máy nhịp</button>
+      <button data-go="theory">Nhạc lý</button>
+      <button data-go="guide">Hướng dẫn</button>
+    </nav>
+    <div class="top-act">
+      <button class="icon-btn only-m" data-go="guide" aria-label="Hướng dẫn"><svg class="ic"><use href="#i-help"/></svg></button>
+      <button class="icon-btn" id="theme" title="Giao diện sáng / tối" aria-label="Đổi giao diện sáng tối"><svg class="ic"><use href="#i-moon"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<main>
+<!-- ================= HOME / COMPOSE ================= -->
+<section id="v-compose" class="view on">
+  <div class="hero">
+    <div class="hero-copy">
+      <p class="eyebrow"><span class="dot"></span>Hợp âm từ chính bản thu, theo từng phách</p>
+      <h1>Bài hát nào cũng <em>thành hợp âm.</em></h1>
+      <p class="lede">Thả bài vào, TRÒN nghe và soạn hợp âm theo từng phách, kèm tông, nhịp và dạng sóng. Bạn chuyển tông, kẹp capo, bấm phát rồi đàn theo. Chỗ máy chưa chắc được đánh dấu, chạm vào là sửa.</p>
+      <div class="hero-stats"><span><b>12</b> màu cho 12 nốt gốc</span><span><b>3</b> nhạc cụ: guitar, ukulele, piano</span><span><b>0</b> byte rời khỏi máy bạn</span></div>
+      <p class="hero-guide"><a href="#huong-dan" data-go="guide" class="link">Lần đầu dùng? Xem hướng dẫn 2 phút →</a></p>
+    </div>
+    <div class="drop" id="drop" tabindex="0" role="button" aria-label="Chọn hoặc kéo thả file nhạc">
+      <div class="drop-art" aria-hidden="true"><div class="drop-ring"><!--RING--></div><div class="eq"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+      <p class="drop-title">Thả file nhạc vào đây</p>
+      <p class="drop-sub">mp3 · m4a · flac · wav · ogg — kèm file .lrc hoặc file có sẵn lời thì lời tự khớp</p>
+      <div class="drop-btns">
+        <label class="btn primary lg"><svg class="ic"><use href="#i-file"/></svg>Chọn file nhạc<input type="file" id="file" accept="audio/*,video/mp4,.lrc" multiple hidden></label>
+        <button class="btn lg" id="rec"><svg class="ic"><use href="#i-mic"/></svg><span>Thu bằng micro</span></button>
+        <button class="btn lg" id="tabrec" hidden title="Nghe âm thanh của một tab đang phát nhạc (YouTube, Spotify…) và soạn ngay"><svg class="ic"><use href="#i-tab"/></svg>Nghe tab đang phát</button>
+      </div>
+      <div class="drop-yt"><svg class="ic"><use href="#i-link"/></svg><input id="yt" placeholder="Hoặc dán link YouTube…" inputmode="url" aria-label="Link YouTube"><button class="btn sm" id="yt-go">Mở</button></div>
+      <div class="drop-foot"><button class="link" id="demo">Thử ngay với bài mẫu có đáp án →</button><button class="link" id="new-manual"><svg class="ic sm"><use href="#i-pen"/></svg>Soạn tay</button></div>
+      <div class="progress" id="prog" hidden><div class="bar"><i></i></div><span></span></div>
+    </div>
+  </div>
+  <div id="yt-box" class="card" hidden></div>
+
+  <section class="home-sec" id="recents-sec" hidden>
+    <div class="sec-h"><h2>Tập tiếp</h2><button class="link" data-go="library">Xem tất cả →</button></div>
+    <div class="cards" id="recents"></div>
+  </section>
+
+  <section class="home-sec">
+    <div class="sec-h"><h2>Ba bước, một bài</h2></div>
+    <div class="steps3">
+      <div class="step"><span class="n">1</span><h3>Nghe</h3><p>TRÒN dò phách, tìm tông, tách hòa âm thành 12 nốt ngay trên máy bạn. Bài 4 phút xong trong vài giây.</p><div class="mini-wave" aria-hidden="true"></div></div>
+      <div class="step"><span class="n">2</span><h3>Soạn</h3><p>Mỗi phách một hợp âm, mỗi hợp âm một màu. Có điểm tin cậy, chỗ chưa chắc đánh dấu sẵn để bạn soát.</p><div class="mini-chips" aria-hidden="true"><span style="--h:185">F</span><span style="--h:35">C</span><span style="--h:245">G</span><span style="--h:305" class="mi">Am</span></div></div>
+      <div class="step"><span class="n">3</span><h3>Chơi</h3><p>Bấm phát: hợp âm đang vang sáng lên, trang tự cuộn, thanh "Đang → Tiếp" đếm phách tới lần đổi hợp âm.</p><div class="mini-now" aria-hidden="true"><b style="--h:35">C</b><i>→</i><b style="--h:245">G</b><em>●●○○</em></div></div>
+    </div>
+  </section>
+
+  <section class="home-sec">
+    <div class="sec-h"><h2>Bộ đồ nghề</h2></div>
+    <div class="tools">
+      <button class="tool" data-go="library"><svg class="ic"><use href="#i-shelf"/></svg><b>Kho bài</b><span>Vòng hợp âm luyện tập, đồng dao, bài của bạn</span></button>
+      <button class="tool" data-go="tuner"><svg class="ic"><use href="#i-tuner"/></svg><b>Lên dây</b><span>Guitar, ukulele, bass, violin, 12 kiểu</span></button>
+      <button class="tool" data-go="metro"><svg class="ic"><use href="#i-metro"/></svg><b>Máy nhịp</b><span>Gõ nhịp để lấy tốc độ bài đang nghe</span></button>
+      <button class="tool" data-go="theory"><svg class="ic"><use href="#i-ring"/></svg><b>Nhạc lý</b><span>Tra hợp âm, âm giai, vòng quãng 5</span></button>
+    </div>
+    <p class="honest">Nói thật về độ chính xác: máy nhận đúng phần lớn hợp âm trưởng, thứ trong pop, ballad, acoustic. Bản phối dày, jazz hay hợp âm hiếm vẫn có thể nhầm, nên mỗi hợp âm có điểm tin cậy và sửa được bằng một chạm. File nhạc chỉ được xử lý trên máy bạn.</p>
+  </section>
+</section>
+
+<!-- ================= SONG ================= -->
+<section id="v-song" class="view">
+  <div class="song-head">
+    <button class="icon-btn back" id="s-back" aria-label="Quay lại"><svg class="ic"><use href="#i-back"/></svg></button>
+    <div class="sh-main">
+      <h2 id="s-title" contenteditable="true" spellcheck="false" title="Bấm để đổi tên bài"></h2>
+      <p id="s-meta" class="meta"></p>
+    </div>
+    <div class="sh-act">
+      <button class="btn" id="s-lyrics"><svg class="ic"><use href="#i-lyrics"/></svg><span>Lời bài hát</span></button>
+      <button class="btn" id="s-save"><svg class="ic"><use href="#i-save"/></svg><span>Lưu</span></button>
+      <div class="menu-wrap"><button class="icon-btn" id="s-export" aria-label="Thêm" aria-haspopup="true"><svg class="ic"><use href="#i-more"/></svg></button>
+        <div class="menu" id="export-menu" hidden>
+          <button id="s-edit">Sửa bản soạn</button>
+          <button data-x="attach">Gắn file nhạc</button>
+          <button data-x="suggest">Đề xuất sửa bản soạn</button>
+          <button data-x="contribute">Gửi bài này lên Kho</button>
+          <hr>
+          <button data-x="copy">Chép bản ChordPro</button><button data-x="txt">Tải file .txt</button><button data-x="print">In / lưu PDF</button>
+        </div></div>
+    </div>
+  </div>
+
+  <input type="file" id="attach-file" accept="audio/*,video/mp4" hidden>
+  <div class="song-grid">
+    <div class="song-main">
+      <div class="m-diagrams" id="diagrams-m" aria-label="Hợp âm trong bài"></div>
+      <div class="sheet-bar">
+        <div class="subtabs" id="sheet-tabs" hidden><button data-v="sheet" class="on">Lời + hợp âm</button><button data-v="grid">Ô nhịp</button></div>
+        <span class="legend"><i class="lg-low"></i>máy chưa chắc · chạm để sửa</span>
+      </div>
+      <div class="staff-panel" id="staff-panel" hidden></div>
+      <div class="sheet" id="sheet"></div>
+      <div class="grid" id="grid" hidden></div>
+    </div>
+
+    <aside class="panel" id="panel" aria-label="Bảng chỉnh">
+      <div class="panel-h only-drawer"><b>Chỉnh bài</b><button class="icon-btn" id="panel-close" aria-label="Đóng"><svg class="ic"><use href="#i-close"/></svg></button></div>
+      <div class="s-video" id="s-video" hidden><div id="s-video-inner"></div><button class="s-video-size" id="s-video-size">Phóng to</button></div>
+
+      <div class="now" id="nowcard">
+        <div class="now-cur"><small>Đang</small><b id="nb-cur">–</b><div class="now-dg" id="np-dg-cur"></div></div>
+        <div class="now-next"><small>Tiếp</small><b id="nb-next">–</b><span class="nb-beats" id="nb-beats"></span><div class="now-dg sm" id="np-dg-next"></div></div>
+        <p class="nb-line" id="nb-line"></p>
+      </div>
+
+      <div class="pgroup" id="toolbar">
+        <h4>Giọng</h4>
+        <div class="prow"><span class="pl">Tông</span><div class="stepper"><button class="mini" data-k="tr" data-d="-1" aria-label="Hạ nửa cung"><svg class="ic sm"><use href="#i-minus"/></svg></button><b id="c-tr">0</b><button class="mini" data-k="tr" data-d="1" aria-label="Nâng nửa cung"><svg class="ic sm"><use href="#i-plus"/></svg></button></div><span class="pv" id="c-key-now"></span></div>
+        <div class="prow"><span class="pl">Capo</span><div class="stepper"><button class="mini" data-k="capo" data-d="-1" aria-label="Bớt capo"><svg class="ic sm"><use href="#i-minus"/></svg></button><b id="c-capo">0</b><button class="mini" data-k="capo" data-d="1" aria-label="Thêm capo"><svg class="ic sm"><use href="#i-plus"/></svg></button></div><button class="chip sug" id="c-capo-sug"></button></div>
+        <h4>Luyện tập</h4>
+        <div class="prow"><span class="pl">Tốc độ</span><select id="p-rate" aria-label="Tốc độ phát"><option value="0.5">50%</option><option value="0.75">75%</option><option value="0.9">90%</option><option value="1" selected>100%</option><option value="1.1">110%</option><option value="1.25">125%</option></select><button class="chip" id="p-loop" title="Bấm lần 1 đánh dấu A, lần 2 đánh dấu B, lần 3 bỏ lặp">Lặp A-B</button><button class="chip" id="p-count" title="Đếm 3, 2, 1 theo nhịp bài trước khi phát">Đếm 3-2-1</button></div>
+        <div class="prow"><span class="pl">Âm lượng</span><label class="vol"><svg class="ic sm"><use href="#i-vol"/></svg><input type="range" id="p-vol" min="0" max="100" value="100" aria-label="Âm lượng"></label></div>
+        <div class="prow"><button class="chip" id="c-scroll">Tự cuộn</button><span class="bpm-in" id="c-scroll-ctl"><input type="number" id="c-bpm" min="30" max="240" value="90" class="num" aria-label="Nhịp BPM"> BPM</span><button class="chip" id="c-follow" title="Bật micro: TRÒN nghe bạn đàn và tự chuyển sang hợp âm kế tiếp">Theo tay đàn</button></div>
+        <p class="hint" id="c-follow-st"></p>
+        <h4>Hiển thị</h4>
+        <div class="seg w" id="c-level" role="group" aria-label="Mức độ hợp âm"><button data-v="0">Dễ</button><button data-v="1" class="on">Vừa</button><button data-v="2">Nâng cao</button></div>
+        <div class="seg w" id="c-inst" role="group" aria-label="Nhạc cụ"><button data-v="guitar" class="on">Guitar</button><button data-v="ukulele">Ukulele</button><button data-v="piano">Piano</button></div>
+        <div class="prow"><div class="seg" id="c-nota" role="group" aria-label="Ký hiệu"><button data-v="name" class="on">C D E</button><button data-v="num">1 2 3</button></div><div class="seg"><button id="c-font-down" aria-label="Chữ nhỏ hơn">A−</button><button id="c-font-up" aria-label="Chữ to hơn">A+</button></div><button class="chip" id="c-staff">Khuông nhạc</button></div>
+      </div>
+
+      <div class="pgroup">
+        <h4>Hợp âm trong bài <small>chạm để nghe · chạm đúp đổi thế bấm</small></h4>
+        <div class="diagrams" id="diagrams"></div>
+      </div>
+    </aside>
+  </div>
+
+  <div class="pop" id="pop" hidden></div>
+</section>
+
+<!-- ================= LIBRARY ================= -->
+<section id="v-library" class="view">
+  <div class="page-h">
+    <div><h2>Kho bài</h2><p class="muted">Bài trong kho đến từ bảng dữ liệu TRÒN. Bài bạn tự soạn hoặc phân tích nằm ở <b>Bài của tôi</b>, lưu ngay trên trình duyệt này.</p><p class="lib-db" id="lib-db"></p></div>
+    <div class="lib-tools"><input id="lib-q" class="input search" placeholder="Tìm bài, tác giả, hợp âm…" aria-label="Tìm bài"><div class="row"><button class="btn sm" id="lib-contrib">＋ Đóng góp bài</button><button class="btn sm" id="lib-review" hidden>Duyệt đóng góp</button></div><div class="lib-login" id="lib-login" hidden></div></div>
+  </div>
+  <div class="seg lib-mode" id="lib-mode" role="tablist" aria-label="Chọn kho"><button data-lm="tron" class="on">Kho TRÒN</button><button data-lm="mo">Kho mở quốc tế · hơn 10.000 bài</button></div>
+  <div class="chips" id="lib-cats"></div>
+  <div class="cards" id="lib-list"></div>
+</section>
+
+<!-- ================= TUNER ================= -->
+<section id="v-tuner" class="view">
+  <div class="tuner">
+    <div class="tuner-dial"><svg id="t-dial" viewBox="0 0 320 320" aria-hidden="true"></svg>
+      <div class="t-center"><div id="t-note" class="t-note">–</div><div id="t-freq" class="t-freq">Bật micro để lên dây</div><div id="t-cents" class="t-cents"></div></div></div>
+    <div class="tuner-side">
+      <h2>Lên dây</h2>
+      <p class="muted">Gảy từng dây và để dây ngân. Vòng chuyển xanh khi lệch dưới 5 cent.</p>
+      <label class="lbl" for="t-preset">Nhạc cụ và kiểu lên dây</label>
+      <select id="t-preset" class="input"></select>
+      <div class="strings" id="t-strings"></div>
+      <div class="row wrap"><button class="btn primary" id="t-start"><svg class="ic"><use href="#i-mic"/></svg>Bật micro</button><label class="chk"><input type="checkbox" id="t-ref"> Phát nốt mẫu khi chạm dây</label></div>
+      <p class="muted small">Chạm một dây để khóa vào dây đó. A4 = <input type="number" id="t-a4" value="440" min="415" max="466" class="num" aria-label="Tần số A4"> Hz</p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= METRONOME ================= -->
+<section id="v-metro" class="view">
+  <div class="metro">
+    <div class="m-bpm"><button class="round big" data-m="-1" aria-label="Chậm hơn"><svg class="ic"><use href="#i-minus"/></svg></button><div><b id="m-bpm">90</b><span>BPM</span><small id="m-name">Andante</small></div><button class="round big" data-m="1" aria-label="Nhanh hơn"><svg class="ic"><use href="#i-plus"/></svg></button></div>
+    <input type="range" id="m-slider" min="30" max="240" value="90" aria-label="Nhịp độ">
+    <div class="m-dots" id="m-dots"></div>
+    <div class="row center wrap">
+      <button class="btn primary lg" id="m-start">Bắt đầu</button>
+      <button class="btn lg" id="m-tap">Gõ nhịp</button>
+      <select id="m-sig" class="input" aria-label="Số phách mỗi ô nhịp"><option value="2">2/4</option><option value="3">3/4</option><option value="4" selected>4/4</option><option value="6">6/8</option></select>
+      <select id="m-sub" class="input" aria-label="Chia phách"><option value="1">Không chia</option><option value="2">Móc đơn</option><option value="3">Chùm ba</option><option value="4">Móc kép</option></select>
+    </div>
+    <p class="muted small center">Phím cách để bật/tắt. Gõ nhịp 3 lần trở lên để lấy tốc độ bài bạn đang nghe.</p>
+  </div>
+</section>
+
+<!-- ================= THEORY ================= -->
+<section id="v-theory" class="view">
+  <div class="page-h"><div><h2>Nhạc lý</h2><p class="muted">Tra hợp âm, âm giai, vòng quãng 5, quãng, tìm tên hợp âm và bảng capo. Màu mỗi hợp âm theo nốt gốc, giống trong bản soạn.</p></div></div>
+  <div class="subtabs" id="th-tabs">
+    <button data-v="chord" class="on">Tra hợp âm</button><button data-v="scale">Âm giai</button><button data-v="circle">Vòng quãng 5</button><button data-v="interval">Quãng</button><button data-v="find">Tìm tên hợp âm</button><button data-v="capo">Bảng capo</button>
+  </div>
+  <div id="th-body"></div>
+</section>
+
+<!-- ================= GUIDE ================= -->
+<section id="v-guide" class="view">
+  <div class="guide">
+    <nav class="g-toc" aria-label="Mục lục hướng dẫn">
+      <b>Hướng dẫn</b>
+      <a href="#g-nhanh">Bắt đầu trong 1 phút</a>
+      <a href="#g-nguon">Lấy hợp âm từ đâu</a>
+      <a href="#g-youtube">Bài trên YouTube</a>
+      <a href="#g-doc">Đọc bản soạn</a>
+      <a href="#g-choi">Chơi theo</a>
+      <a href="#g-loi">Lời bài hát</a>
+      <a href="#g-luu">Lưu, xuất, Kho bài</a>
+      <a href="#g-congcu">Lên dây, máy nhịp, nhạc lý</a>
+      <a href="#g-phim">Phím tắt</a>
+      <a href="#g-hoi">Câu hỏi thường gặp</a>
+    </nav>
+    <div class="g-body">
+      <h2>Hướng dẫn dùng TRÒN Chords</h2>
+      <p class="lede" style="margin-top:0">Có bài hát trong tay là có hợp âm để đàn. Đọc phần đầu là đủ để bắt đầu, các phần sau để tra khi cần.</p>
+
+      <h3 id="g-nhanh">Bắt đầu trong 1 phút</h3>
+      <ol class="g-steps">
+        <li><b>Đưa bài hát vào.</b> Ở <a href="#soan" data-go="compose">trang chủ</a>, thả file mp3 vào khung lớn, bấm Thu bằng micro, hoặc dán link YouTube.</li>
+        <li><b>Chờ vài giây.</b> TRÒN dò nhịp, tìm tông và soạn hợp âm cho từng phách. Bài 4 phút thường xong trong vài giây.</li>
+        <li><b>Soát chỗ gạch đứt.</b> Hợp âm có gạch đứt màu cam bên dưới là chỗ máy chưa chắc. Chạm vào để nghe thử hoặc chọn hợp âm khác.</li>
+        <li><b>Đàn theo.</b> Bấm nút phát ở dock dưới cùng. Hợp âm đang vang sáng lên, thanh Đang → Tiếp đếm phách tới lần đổi.</li>
+      </ol>
+      <div class="row wrap"><button class="btn primary" data-guide="demo">Thử với bài mẫu</button><button class="btn" data-go="library">Mở Kho bài</button></div>
+
+      <h3 id="g-nguon">Lấy hợp âm từ đâu</h3>
+      <table class="tb g-tb"><thead><tr><th>Cách</th><th>Làm thế nào</th><th>Nên dùng khi</th></tr></thead><tbody>
+        <tr><td><b>File nhạc</b></td><td>Thả file hoặc bấm Chọn file nhạc. Nhận mp3, m4a, flac, wav, ogg. File chỉ xử lý trên máy bạn.</td><td>Chính xác nhất.</td></tr>
+        <tr><td><b>Thu bằng micro</b></td><td>Bấm Thu bằng micro, mở bài bằng loa ngoài gần máy. Khung góc phải hiện hợp âm đang vang và bản soạn dần dần. Hết bài máy tự dừng.</td><td>Bài đang phát ở đâu đó, hoặc bạn tự đàn hát.</td></tr>
+        <tr><td><b>Nghe tab đang phát</b></td><td>Chọn tab đang phát nhạc, bật "Chia sẻ cả âm thanh của tab". Chỉ có trên Chrome, Edge máy tính, khi mở TRÒN ở tron.vn.</td><td>Spotify, YouTube ở tab khác. Sạch hơn micro.</td></tr>
+        <tr><td><b>Soạn tay</b></td><td>Bấm Soạn tay, gõ lời, đặt hợp âm trong ngoặc vuông ngay trước chữ.</td><td>Bạn đã biết hợp âm, chỉ cần trình bày đẹp và chuyển tông.</td></tr>
+      </tbody></table>
+      <div class="g-code"><span class="muted small">Ví dụ soạn tay (chuẩn ChordPro):</span><pre>{title: Tên bài}
+{key: Am}
+[Am]Dòng lời thứ nhất có [Dm]hợp âm
+[E7]Dòng thứ hai [Am]tiếp theo
+{soc}
+[F]Điệp khúc đặt giữa soc và [G]eoc
+{eoc}</pre></div>
+
+      <h3 id="g-youtube">Bài trên YouTube</h3>
+      <p>TRÒN không tải âm thanh từ YouTube về, vì điều khoản của YouTube không cho phép. TRÒN nghe đúng âm thanh đang phát.</p>
+      <div class="g-two">
+        <div class="card"><h4>Trên tron.vn (Chrome, Edge máy tính)</h4><ol><li>Dán link, bấm Mở.</li><li>Bấm <b>▶ Phát và tự soạn</b>, chọn tab TRÒN và bật "Chia sẻ cả âm thanh của tab".</li><li>Để bài chạy hết, đừng tua trong lúc soạn.</li><li>Trang bài hát mở ra với video ở cột phải, hợp âm chạy theo video.</li></ol><p class="muted small">Mở lại cùng link lần sau: có hợp âm ngay.</p></div>
+        <div class="card"><h4>Trong khung xem của Claude, hoặc trên điện thoại</h4><ol><li>Dán link, bấm Mở.</li><li>Bấm <b>Bật micro cho TRÒN nghe</b>, cho phép micro.</li><li>Bấm <b>Mở bài trên YouTube</b>, bật loa ngoài, để bài chạy hết.</li><li>Quay lại TRÒN, bản soạn đã sẵn.</li></ol><p class="muted small">Khung xem của Claude không nhúng được trình phát YouTube (lỗi 153).</p></div>
+      </div>
+
+      <h3 id="g-doc">Đọc bản soạn</h3>
+      <div class="g-demo"><span class="g-ch" style="--h:305" data-mi="1">Am</span><span class="g-ch" style="--h:185">F</span><span class="g-ch low" style="--h:35">C</span><span class="g-ch now" style="--h:245">G</span><span class="muted small">Mỗi nốt gốc một màu. Gạch đứt màu cam: máy chưa chắc. Ô đặc màu: đang vang.</span></div>
+      <ul>
+        <li><b>Màu hợp âm:</b> 12 nốt gốc là 12 màu, xếp theo vòng 12 nốt như trong logo TRÒN. Hợp âm cùng gốc luôn cùng màu, hợp âm thứ đậm hơn. Các hợp âm hay đi cùng nhau (cách nhau quãng 5, như C – G – Am – F) mang màu khác hẳn nhau, nên đọc lướt vẫn phân biệt được và thấy ngay vòng hợp âm lặp lại.</li>
+        <li><b>Dải thời gian ở dock:</b> khối màu là hợp âm, dạng sóng là âm lượng bài, vạch đậm là đầu ô nhịp. Bấm vào đâu nhảy tới đó.</li>
+        <li><b>Xem thế bấm:</b> trên máy tính, di chuột lên hợp âm. Trên điện thoại, chạm vào hợp âm.</li>
+        <li><b>Sửa một hợp âm:</b> chạm vào nó, chọn một trong 4 phương án gần nhất hoặc gõ tên, ví dụ <code>Am7</code>, <code>F#m</code>, <code>Bb/D</code>. Tích "Đổi mọi chỗ" để sửa cả bài một lần.</li>
+        <li><b>Hai đoạn lẽ ra là một:</b> bấm Gộp vào hợp âm trước.</li>
+      </ul>
+
+      <h3 id="g-choi">Chơi theo</h3>
+      <table class="tb g-tb"><tbody>
+        <tr><td><b>Dock phát</b></td><td>Luôn nằm ở đáy màn hình: về đầu bài, phát/dừng, thời gian, thanh tua và dải thời gian có màu.</td></tr>
+        <tr><td><b>Đang → Tiếp</b></td><td>Hợp âm đang đàn, hợp âm kế tiếp, mỗi chấm là một phách còn lại trước khi đổi. Trên máy tính có cả thế bấm, ở cột phải.</td></tr>
+        <tr><td><b>Tông, Capo</b></td><td>Nâng hạ theo nửa cung cho vừa giọng. Báo ngăn capo, TRÒN đổi sang thế bấm tương ứng. Nút gợi ý chọn thế dễ bấm nhất.</td></tr>
+        <tr><td><b>Dễ / Vừa / Nâng cao</b></td><td>Dễ chỉ còn trưởng, thứ. Vừa thêm 7, m7, sus4. Nâng cao giữ đủ, kể cả hợp âm đảo.</td></tr>
+        <tr><td><b>Nhạc cụ, Ký hiệu</b></td><td>Guitar, ukulele hoặc piano. C D E hoặc bậc 1 2 3 (hệ Nashville).</td></tr>
+        <tr><td><b>Luyện tập</b></td><td>Chậm lại 50–75%, lặp một đoạn A-B, đếm 3-2-1 trước khi vào bài, tự cuộn, theo tay đàn (micro nghe bạn đàn và tự chuyển hợp âm).</td></tr>
+        <tr><td><b>Trên điện thoại</b></td><td>Bấm nút Chỉnh ở dock để mở bảng chỉnh trượt từ dưới lên.</td></tr>
+      </tbody></table>
+
+      <h3 id="g-loi">Lời bài hát</h3>
+      <ul>
+        <li><b>Lời có sẵn trong file nhạc</b> hoặc <b>file .lrc</b> thả kèm: TRÒN lấy ngay, có mốc thời gian thì tự khớp.</li>
+        <li><b>Dán lời dạng LRC</b> (dòng có <code>[phút:giây]</code> ở đầu): tự khớp.</li>
+        <li><b>Dán lời thường:</b> bấm Lời bài hát, dán, bấm Lưu và khớp lời. Nhạc phát từ đầu, bấm phím cách khi mỗi câu bắt đầu. Câu nào khớp xong hiện ngay kèm hợp âm.</li>
+        <li>Dòng trống hoặc dòng "ĐK:", "[Chorus]" tách đoạn. Câu lặp lại nhiều lần được coi là điệp khúc.</li>
+        <li>Câu nào lệch: bấm mốc giờ cuối câu để chỉnh. Cả bài lệch: nút Sớm hơn / Muộn hơn ở đầu bản soạn.</li>
+      </ul>
+      <p class="muted small">Lời chỉ lưu trên máy bạn để bạn tự tập, TRÒN không đăng lời bài hát lên đâu cả.</p>
+
+      <h3 id="g-luu">Lưu, xuất, Kho bài</h3>
+      <ul>
+        <li><b>Lưu:</b> bản soạn vào Kho bài › Bài của tôi, trên trình duyệt này, và hiện ở mục Tập tiếp trên trang chủ. Bản lưu không kèm file nhạc: bấm ⋯ › Gắn file nhạc để nghe lại.</li>
+        <li><b>Xuất (nút ⋯):</b> chép ChordPro, tải .txt, in hoặc lưu PDF (khi mở ở tron.vn).</li>
+        <li><b>Kho bài</b> lấy từ bảng dữ liệu TRÒN trên Google Sheets. Mỗi dòng một bài; ô Hợp âm nhận cả kiểu <code>[Am]chữ</code> lẫn kiểu dòng hợp âm nằm trên dòng lời, TRÒN tự đổi. Bài ghi Đã duyệt có dấu ✓, bài Nháp có nhãn Nháp, bài Ẩn không hiện. Capo ghi trong bảng được đặt sẵn khi mở bài.</li>
+        <li><b>Đóng góp:</b> ở Kho bài bấm <b>＋ Đóng góp bài</b>; trong trang bài hát bấm ⋯ › <b>Đề xuất sửa bản soạn</b> (bài trong kho) hoặc <b>Gửi bài này lên Kho</b> (bài bạn soạn hay máy soạn). Khung soạn có xem trước và báo hợp âm nào TRÒN chưa hiểu. Người quản lý kho bấm <b>Duyệt đóng góp</b> để xem bản cũ và bản mới cạnh nhau rồi duyệt; bài duyệt xong hiện ngay cho mọi người.</li>
+        <li>Người chỉ có link xem chưa ghi thẳng vào kho chung được: bản đóng góp nằm ở Bài của tôi (nhãn Chờ gửi), kèm một dòng chép sẵn để gửi cho người quản lý dán vào bảng.</li>
+        <li>Trên tron.vn, Kho bài đọc bảng trực tiếp (Google cập nhật bản xuất bản chậm vài phút) và giữ bản đã tải để dùng khi mất mạng. Trong khung xem của Claude, Kho bài dùng bản chụp nhúng sẵn.</li>
+      </ul>
+
+      <h3 id="g-congcu">Lên dây, máy nhịp, nhạc lý</h3>
+      <ul>
+        <li><b>Lên dây:</b> chọn nhạc cụ, bấm Bật micro, gảy từng dây. Chạm một dây để khóa vào dây đó.</li>
+        <li><b>Máy nhịp:</b> chỉnh BPM hoặc gõ nhịp. Phím cách để bật, tắt.</li>
+        <li><b>Nhạc lý:</b> tra hợp âm, âm giai trên cần đàn, vòng quãng 5 có màu, quãng, tìm tên hợp âm từ các phím bạn bấm, bảng capo.</li>
+      </ul>
+
+      <h3 id="g-phim">Phím tắt</h3>
+      <table class="tb g-tb"><tbody>
+        <tr><td><kbd>Phím cách</kbd></td><td>Phát / dừng. Lúc khớp lời: đánh dấu câu mới. Ở máy nhịp: bật / tắt.</td></tr>
+        <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Tua lùi / tới 5 giây</td></tr>
+        <tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>Nâng / hạ tông nửa cung</td></tr>
+        <tr><td><kbd>Enter</kbd></td><td>Xác nhận hợp âm vừa gõ trong bảng sửa</td></tr>
+        <tr><td><kbd>Esc</kbd></td><td>Đóng bảng sửa, cửa sổ phụ, bảng chỉnh</td></tr>
+      </tbody></table>
+
+      <h3 id="g-hoi">Câu hỏi thường gặp</h3>
+      <details><summary>Máy soạn đúng đến đâu?</summary><p>Với bài nhạc tổng hợp có đáp án, máy đúng khoảng 94–95% hợp âm trưởng, thứ và khoảng 86–90% khi tính cả loại hợp âm (7, m7, maj7, sus4). Bài thu thật có giọng hát, phối khí dày sẽ thấp hơn, vì vậy chỗ chưa chắc đều được đánh dấu.</p></details>
+      <details><summary>Tông hiện "Em (hoặc G)" là sao?</summary><p>Hai tông dùng chung bộ hợp âm và cùng hóa biểu. Hợp âm để đàn vẫn đúng.</p></details>
+      <details><summary>Đeo tai nghe thì thu micro được không?</summary><p>Không. Micro chỉ nghe được tiếng phát ra loa.</p></details>
+      <details><summary>Vì sao video YouTube báo lỗi 153?</summary><p>Khung xem của Claude không cho nhúng trình phát YouTube. Dùng cách 2 bước bằng micro, hoặc mở TRÒN ở tron.vn.</p></details>
+      <details><summary>Máy có tự khớp lời được không?</summary><p>Chưa. Tự khớp cần mô hình nhận dạng giọng hát chạy trên server. Hiện tại lời tự khớp khi file có sẵn lời kèm mốc thời gian, có file .lrc, hoặc bạn dán lời dạng LRC.</p></details>
+      <details><summary>File nhạc của tôi có bị tải lên mạng không?</summary><p>Không. Mọi phân tích chạy ngay trên máy bạn.</p></details>
+    </div>
+  </div>
+</section>
+</main>
+
+<!-- ================= DOCK (song transport) ================= -->
+<div class="dock" id="dock" hidden>
+  <div class="sync-bar" id="sync-bar" hidden></div>
+  <div class="dock-in">
+    <div class="player" id="player">
+      <button class="dk-btn" id="p-restart" aria-label="Về đầu bài" title="Về đầu bài"><svg class="ic"><use href="#i-restart"/></svg></button>
+      <button class="dk-play" id="p-play" aria-label="Phát" data-state="play"><svg class="ic"><use href="#i-play"/></svg><b class="cnt" id="p-cnt"></b></button>
+      <div class="dk-now" aria-live="polite"><b id="dk-cur">–</b><i>→</i><b id="dk-next" class="nx">–</b><span class="nb-beats" id="dk-beats"></span></div>
+      <div class="dk-time"><span class="time" id="p-time">0:00</span><input type="range" id="p-seek" min="0" max="1000" value="0" aria-label="Tua"><span class="time" id="p-dur">0:00</span></div>
+      <span class="p-note" id="p-note"></span>
+      <button class="dk-chip" id="p-attach" hidden title="Chọn lại file nhạc của bài này để nghe và khớp lời">Gắn file nhạc</button>
+      <button class="dk-btn dk-tune" id="panel-open" aria-label="Mở bảng chỉnh"><svg class="ic"><use href="#i-sliders"/></svg><span>Chỉnh</span></button>
+    </div>
+    <div class="strip" id="strip" hidden title="Khối màu là hợp âm, dạng sóng là âm lượng bài, vạch đậm là đầu ô nhịp. Bấm để nhảy tới."><div class="strip-in" id="strip-in"></div></div>
+  </div>
+</div>
+<div class="scrim" id="scrim" hidden></div>
+
+<nav class="bottom" aria-label="Chức năng">
+  <button data-go="compose" class="on"><svg class="ic"><use href="#i-plus"/></svg>Soạn</button>
+  <button data-go="library"><svg class="ic"><use href="#i-shelf"/></svg>Kho bài</button>
+  <button data-go="song" id="btab-song" hidden><svg class="ic"><use href="#i-play"/></svg>Đang mở</button>
+  <button data-go="tuner"><svg class="ic"><use href="#i-tuner"/></svg>Lên dây</button>
+  <button data-go="metro"><svg class="ic"><use href="#i-metro"/></svg>Nhịp</button>
+  <button data-go="theory"><svg class="ic"><use href="#i-ring"/></svg>Nhạc lý</button>
+</nav>
+<div class="live" id="live" hidden role="dialog" aria-label="TRÒN đang nghe và soạn">
+  <div class="live-top"><span class="rec-dot" aria-hidden="true"></span><b>Đang nghe và soạn</b><span class="time" id="lv-time">0:00</span></div>
+  <p class="muted small" id="lv-src"></p>
+  <div class="live-now"><span id="lv-chord">…</span><div class="meter" aria-hidden="true"><i id="lv-level"></i></div></div>
+  <p class="small" id="lv-meta"></p>
+  <div class="live-chips" id="lv-chips"></div>
+  <div class="row wrap"><button class="btn primary" id="lv-stop">Dừng và mở bản soạn</button><button class="btn ghost" id="lv-cancel">Huỷ</button></div>
+</div>
+<div class="tip" id="tip" role="tooltip" hidden></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="modal" id="modal" hidden><div class="modal-box" role="dialog" aria-modal="true"><div id="modal-body"></div></div></div>
+
+<script>/*SCRIPTS*/</script>
+</body>
+</html>
