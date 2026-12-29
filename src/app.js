@@ -212,10 +212,12 @@
       wave, waveRate: WR, lyrics: null, audioURL: meta.url, audioName: meta.name, truth: meta.truth || null, ytWatch: meta.ytWatch || null, yt: meta.yt || null, created: Date.now(),
     };
     const got = applyFileLyrics(song, meta.tags);
-    if (song.yt) { const c = { ...song }; delete c.audioURL; delete c.truth; store.set('yt:' + song.yt.id, c); }
+    const pasted = meta.lyricsText != null ? meta.lyricsText : homeLyrics();
+    if (pasted && got !== 'synced') song.lyrics = parseLyricsText(pasted, []);
+    if (song.yt) { const c = { ...song }; delete c.audioURL; delete c.truth; delete c._buf; delete c._syncing; store.set('yt:' + song.yt.id, c); }
     openSong(song);
     if (got === 'synced') toast('Đã lấy lời có sẵn trong file, kèm mốc thời gian: hợp âm đã nằm trên từng chữ.', 5000);
-    else if (got === 'plain') toast('Đã lấy lời có sẵn trong file. Bấm Khớp lời để gắn lời với nhạc.', 5000);
+    else if (song.lyrics && song.lyrics.length) { if (pasted) clearHomeLyrics(); autoSync(song, audioBuf); }
   }
   // loudness envelope, WR points a second, 0–99: drawn as the waveform in the beat strip
   const WR = 10;
@@ -264,7 +266,7 @@
   ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
   ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
   drop.addEventListener('drop', e => pickFiles(e.dataTransfer.files));
-  drop.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('#file').click(); } });
+  drop.addEventListener('keydown', e => { if (e.target !== drop) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('#file').click(); } });
 
   // ---------- live: listen to what is playing and compose while it plays ----------
   // Sources: the microphone (works everywhere TRÒN may use it) or a browser tab's audio
@@ -281,6 +283,7 @@
   }
   async function startLive(kind, meta = {}) {
     if (LV.on) { toast('TRÒN đang nghe một bài khác.'); return false; }
+    if (meta.lyricsText == null) meta = { ...meta, lyricsText: homeLyrics() };
     let stream;
     try {
       if (kind === 'tab') {
@@ -293,13 +296,14 @@
       return false;
     }
     const c = ac(), src = c.createMediaStreamSource(new MediaStream(stream.getAudioTracks()));
-    const proc = c.createScriptProcessor(4096, 1, 1), mute = c.createGain(), an = c.createAnalyser();
+    const proc = c.createScriptProcessor(4096, 2, 1), mute = c.createGain(), an = c.createAnalyser();
     mute.gain.value = 0; an.fftSize = 8192; an.smoothingTimeConstant = 0.6;
     src.connect(an); src.connect(proc); proc.connect(mute); mute.connect(c.destination);
-    Object.assign(LV, { on: true, paused: false, kind, meta, stream, src, proc, an, mute, chunks: [], n: 0, sr: c.sampleRate, rms: [], busy: false, res: null, fbuf: new Float32Array(an.frequencyBinCount), last: null });
+    Object.assign(LV, { on: true, paused: false, kind, meta, stream, src, proc, an, mute, chunks: [], chunksR: [], n: 0, sr: c.sampleRate, rms: [], busy: false, res: null, fbuf: new Float32Array(an.frequencyBinCount), last: null });
     proc.onaudioprocess = e => {
       if (LV.paused) return;
-      const d = e.inputBuffer.getChannelData(0); LV.chunks.push(new Float32Array(d)); LV.n += d.length;
+      const d = e.inputBuffer.getChannelData(0), dr = e.inputBuffer.numberOfChannels > 1 ? e.inputBuffer.getChannelData(1) : d;
+      LV.chunks.push(new Float32Array(d)); LV.chunksR.push(new Float32Array(dr)); LV.n += d.length;
       let q = 0; for (let i = 0; i < d.length; i += 4) q += d[i] * d[i]; LV.rms.push(Math.sqrt(q / (d.length / 4)));
     };
     stream.getAudioTracks()[0].addEventListener('ended', () => finishLive(true));
@@ -309,7 +313,7 @@
     LV.ui = setInterval(liveUI, 200); LV.job = setInterval(liveAnalyze, 5000);
     return true;
   }
-  function liveSamples() { const out = new Float32Array(LV.n); let o = 0; for (const ch of LV.chunks) { out.set(ch, o); o += ch.length; } return out; }
+  function liveSamples(right) { const out = new Float32Array(LV.n); let o = 0; for (const ch of (right ? LV.chunksR : LV.chunks)) { out.set(ch, o); o += ch.length; } return out; }
   function liveUI() {
     if (!LV.on) return;
     const t = LV.n / LV.sr; $('#lv-time').textContent = fmt(t);
@@ -350,15 +354,15 @@
   }
   async function finishLive(auto) {
     if (!LV.on) return;
-    let samples = liveSamples(); const sr = LV.sr, meta = LV.meta, kind = LV.kind;
+    let samples = liveSamples(), right = liveSamples(true); const sr = LV.sr, meta = LV.meta, kind = LV.kind;
     stopLive();
     // align with the video: drop what was recorded before the video started playing
-    if (meta.yt && meta.ytOffset > 0) samples = samples.subarray(Math.min(samples.length, Math.round(meta.ytOffset * sr)));
+    if (meta.yt && meta.ytOffset > 0) { const o = Math.min(samples.length, Math.round(meta.ytOffset * sr)); samples = samples.subarray(o); right = right.subarray(o); }
     if (samples.length / sr < 6) return toast('Bản thu ngắn quá, chưa đủ để soạn.');
     toast(auto ? 'Bài đã hết. TRÒN đang hoàn thiện bản soạn…' : 'TRÒN đang hoàn thiện bản soạn…');
-    const c = ac(), buf = c.createBuffer(1, samples.length, sr); buf.copyToChannel(samples, 0);
+    const c = ac(), buf = c.createBuffer(2, samples.length, sr); buf.copyToChannel(samples, 0); buf.copyToChannel(right, 1);
     const when = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
-    await analyzeBuffer(buf, { title: meta.title || 'Bản thu ' + when, artist: kind === 'tab' ? 'Thu từ tab trình duyệt' : 'Thu qua micro', name: 'ban-thu.wav', url: URL.createObjectURL(wavBlob(samples, sr)), ytWatch: meta.ytWatch, yt: meta.yt && meta.ytOffset != null ? { id: meta.yt.id } : null });
+    await analyzeBuffer(buf, { title: meta.title || 'Bản thu ' + when, artist: kind === 'tab' ? 'Thu từ tab trình duyệt' : 'Thu qua micro', name: 'ban-thu.wav', url: URL.createObjectURL(wavBlob(samples, sr)), ytWatch: meta.ytWatch, yt: meta.yt && meta.ytOffset != null ? { id: meta.yt.id } : null, lyricsText: meta.lyricsText });
   }
   // called by the YouTube box player while TRÒN is listening
   function liveVideoState(st, p) {
@@ -611,7 +615,7 @@
       const hasLy = s.lyrics && s.lyrics.length, synced = hasLy && s.lyrics.some(l => l.t != null), syncing = !!S.sync;
       if (syncing) html += '';
       else if (!hasLy) html += `<div class="ly-empty"><div><b>Bài này chưa có lời.</b><span>File nhạc không kèm lời. Dán lời vào rồi khớp với nhạc; nếu lời có mốc thời gian dạng LRC <code>[01:02.50]</code> thì dán vào là tự khớp, không phải bấm.</span></div><button class="btn primary" data-ly="open">Dán lời bài hát</button></div>`;
-      else if (!synced) html += `<div class="ly-empty"><div><b>Lời đã có, chưa khớp với nhạc.</b><span>${hasAudio() ? 'Bấm Khớp lời, nhạc phát từ đầu, bấm phím cách mỗi khi một câu hát bắt đầu.' : 'Bản này chưa gắn file nhạc nên chưa khớp được. Chọn lại đúng file nhạc của bài, rồi bấm Khớp lời.'}</span></div>${hasAudio() ? '<button class="btn primary" data-ly="sync">Khớp lời</button>' : '<button class="btn primary" data-ly="attach">Gắn file nhạc</button>'}<button class="btn" data-ly="open">Sửa lời</button></div><div class="ly-plain">${s.lyrics.map(l => `<p>${esc(l.text)}</p>`).join('')}</div>`;
+      else if (!synced) html += `<div class="ly-empty"><div><b>${s._syncing ? 'TRÒN đang nghe giọng hát để đặt hợp âm lên chữ…' : 'Lời đã có, chưa khớp với nhạc.'}</b><span>${s._syncing ? 'Xong là bản soạn hiện ngay ở đây, mỗi hợp âm trên đúng chữ đang hát.' : hasAudio() ? 'Bấm Tự khớp lời: TRÒN nghe giọng hát và đặt từng hợp âm lên chữ đang hát.' : 'Bản này chưa gắn file nhạc nên chưa khớp được. Chọn lại đúng file nhạc của bài, rồi bấm Tự khớp lời.'}</span></div>${s._syncing ? '' : hasAudio() ? '<button class="btn primary" data-ly="sync">Tự khớp lời</button><button class="btn" data-ly="tap">Tự bấm theo nhạc</button>' : '<button class="btn primary" data-ly="attach">Gắn file nhạc</button>'}<button class="btn" data-ly="open">Sửa lời</button></div><div class="ly-plain">${s.lyrics.map(l => `<p>${esc(l.text)}</p>`).join('')}</div>`;
       html += lines.map((ln, li) => ln.sec ? `<div class="sec">${esc(ln.sec)}</div>` : ln.chips
         ? `<div class="ln chips" data-li="${li}" data-t0="${ln.t0}" data-t1="${ln.t1}">${ln.chips.map(ci => chordSpan(s.timeline[ci].name, `data-ci="${ci}"`, s.timeline[ci].confidence)).join('')}</div>`
         : ln.cells
@@ -621,7 +625,7 @@
         const L = s.lyrics, i = S.sync.i;
         html += `<div class="sync-wait">${L.slice(i).map((l, k) => `<p class="${k === 0 ? 'next' : ''}">${k === 0 ? `<span class="nx-tag">Câu tiếp · ${canHover ? 'bấm phím cách' : 'chạm Bắt đầu câu này'} khi bắt đầu hát</span>` : ''}${esc(l.text)}</p>`).join('')}</div>`;
         if (!synced) html = `<p class="cm">Câu nào khớp xong sẽ hiện ngay ở đây kèm hợp âm.</p>` + html;
-      } else if (synced) html = `<div class="ly-tools"><span>Lời chạy lệch so với nhạc?</span><button class="chip" data-shift="-0.5">Sớm hơn 0,5 giây</button><button class="chip" data-shift="0.5">Muộn hơn 0,5 giây</button>${hasAudio() ? '<button class="chip" data-ly="sync">Khớp lại từ đầu</button>' : ''}<span class="muted">Từng câu: bấm mốc giờ cuối câu.</span></div>` + html;
+      } else if (synced) html = `<div class="ly-tools"><span>Lời chạy lệch so với nhạc?</span><button class="chip" data-shift="-0.5">Sớm hơn 0,5 giây</button><button class="chip" data-shift="0.5">Muộn hơn 0,5 giây</button>${hasAudio() ? '<button class="chip" data-ly="sync">Tự khớp lại</button><button class="chip" data-ly="tap">Tự bấm lại</button>' : ''}<span class="muted">Từng câu: bấm mốc giờ cuối câu.</span></div>` + html;
       if (!lines.length) html = '<p class="empty">Không nhận được hợp âm nào. Thử một bản thu rõ hơn.</p>';
     } else {
       const doc = TT.parseChordPro(s.text || '');
@@ -695,7 +699,7 @@
       L.forEach((l, i) => {
         const lastLive = liveEnd != null && i + 1 === L.length;
         const t0 = l.t, next = i + 1 < L.length ? L[i + 1].t : lastLive ? Math.max(t0 + 0.5, liveEnd) : s.duration;
-        const sung = t0 + syl(l.text) / rate * 1.15 + 0.6;
+        const sung = l.w && l.w.length ? l.w[l.w.length - 1].e + 0.3 : t0 + syl(l.text) / rate * 1.15 + 0.6;
         const interlude = !lastLive && next - sung > (i + 1 < L.length ? 1.5 : 2) * bar;
         const t1 = interlude ? Math.min(next, sung + 0.5 * bar) : (i + 1 < L.length || lastLive ? next : Math.min(s.duration, t0 + 12));
         if (prevBreak || l.sec || (i > 0 && rep[i] !== rep[i - 1])) {
@@ -705,7 +709,15 @@
         prevBreak = false;
         const text = l.text, len = Math.max(1, text.length);
         const marks = [{ pos: 0, ci: ciAt(t0 + 0.02) }];
-        tl.forEach((c, ci) => { if (c.start > t0 + 0.15 && c.start < t1 - 0.1) marks.push({ pos: Math.round((c.start - t0) / (t1 - t0) * len), ci }); });
+        const wt = l.w && l.w.length ? l.w : null, wpos = []; if (wt) { const re = /\S+/g; let m; while ((m = re.exec(text))) wpos.push(m.index); }
+        if (wt && wpos.length === wt.length) {
+          // each chord change goes on the word being sung then (or the next word, in a short breath)
+          tl.forEach((c, ci) => {
+            if (!(c.start > t0 + 0.15 && c.start < t1 - 0.1)) return;
+            let k = wt.findIndex(x => x.e > c.start + 0.05); if (k < 0) return;
+            marks.push({ pos: wpos[k], ci });
+          });
+        } else tl.forEach((c, ci) => { if (c.start > t0 + 0.15 && c.start < t1 - 0.1) marks.push({ pos: Math.round((c.start - t0) / (t1 - t0) * len), ci }); });
         // snap each chord to the nearest word start, never inside a word, never two on one spot
         const ws = [0]; for (let k = 1; k < len; k++) if (text[k - 1] === ' ' && text[k] !== ' ') ws.push(k);
         let lastUsed = -1;
@@ -827,7 +839,7 @@
   }
   function unmountSongVideo() { if (PB.yt) { try { PB.yt.destroy(); } catch (e) { } } PB.yt = null; PB.ytState = -1; const b = $('#s-video'); if (b) { b.hidden = true; $('#s-video-inner').innerHTML = ''; } $('#v-song').classList.remove('has-video'); }
   $('#s-video-size').addEventListener('click', () => { const b = $('#s-video'); b.classList.toggle('big'); $('#s-video-size').textContent = b.classList.contains('big') ? 'Thu nhỏ' : 'Phóng to'; });
-  function saveYtCache() { if (S.song && S.song.yt) { const s = { ...S.song }; delete s.audioURL; delete s.truth; store.set('yt:' + s.yt.id, s); } }
+  function saveYtCache() { if (S.song && S.song.yt) { const s = { ...S.song }; delete s.audioURL; delete s.truth; delete s._buf; delete s._syncing; store.set('yt:' + s.yt.id, s); } }
 
   // ---- settings drawer (tablets and phones) and where the video sits
   const wideMQ = window.matchMedia ? matchMedia('(min-width:1100px)') : { matches: true, addEventListener() { } };
@@ -1103,7 +1115,7 @@
   }
   $('#v-song').addEventListener('click', e => {
     const sh = e.target.closest('[data-shift]');
-    if (sh) { const d = +sh.dataset.shift; S.song.lyrics.forEach(l => { if (l.t != null) l.t = Math.max(0, l.t + d); }); renderSong(); saveYtCache(); toast(d < 0 ? 'Đã cho cả lời sớm hơn 0,5 giây.' : 'Đã cho cả lời muộn hơn 0,5 giây.'); return; }
+    if (sh) { const d = +sh.dataset.shift; S.song.lyrics.forEach(l => { if (l.t != null) l.t = Math.max(0, l.t + d); if (l.w) l.w = l.w.map(x => ({ s: Math.max(0, x.s + d), e: Math.max(0, x.e + d) })); }); renderSong(); saveYtCache(); toast(d < 0 ? 'Đã cho cả lời sớm hơn 0,5 giây.' : 'Đã cho cả lời muộn hơn 0,5 giây.'); return; }
     const lt = e.target.closest('[data-lt]');
     if (lt) {
       const i = +lt.dataset.lt, l = S.song.lyrics[i];
@@ -1113,7 +1125,7 @@
       $('#pop').dataset.lt = i; delete $('#pop').dataset.ci; delete $('#pop').dataset.oi; e.stopPropagation(); return;
     }
     const ly = e.target.closest('[data-ly]');
-    if (ly) { if (ly.dataset.ly === 'open') $('#s-lyrics').click(); else if (ly.dataset.ly === 'attach') $('#attach-file').click(); else startSync(); return; }
+    if (ly) { if (ly.dataset.ly === 'open') $('#s-lyrics').click(); else if (ly.dataset.ly === 'attach') $('#attach-file').click(); else if (ly.dataset.ly === 'tap') startSync(); else autoSync(S.song); return; }
     const ci = e.target.closest('[data-ci]'), oi = e.target.closest('[data-oi]');
     if (ci) {
       const i = +ci.dataset.ci, c = S.song.timeline[i];
@@ -1147,7 +1159,8 @@
       if (b.dataset.lp === 'play') { PB.t = Math.max(0, l.t - 1); PB.play(); return; }
       let t = b.dataset.lp === 'now' ? PB.t : l.t + +b.dataset.lp;
       let lo = 0, hi = Infinity; for (let k = i - 1; k >= 0; k--) if (L[k].t != null) { lo = L[k].t + 0.2; break; } for (let k = i + 1; k < L.length; k++) if (L[k].t != null) { hi = L[k].t - 0.2; break; }
-      l.t = clamp(t, lo, hi); hidePop(); renderSong(); saveYtCache(); toast(`Câu này giờ bắt đầu lúc ${fmt(l.t)}.`); return;
+      const nt = clamp(t, lo, hi), dd = nt - l.t; l.t = nt; if (l.w) l.w = l.w.map(x => ({ s: x.s + dd, e: x.e + dd }));
+      hidePop(); renderSong(); saveYtCache(); toast(`Câu này giờ bắt đầu lúc ${fmt(l.t)}.`); return;
     }
     if (b.dataset.pop === 'play') { const ci = pop.dataset.ci, raw = ci != null ? S.song.timeline[+ci].name : $(`[data-oi="${pop.dataset.oi}"]`).dataset.raw; playChordName(soundingName(raw) || raw, S.inst); return; }
     if (b.dataset.pop === 'playhere') { PB.play(); return; }
@@ -1183,6 +1196,59 @@
     renderSong();
   });
 
+  // ---- automatic lyric sync: the worker hears where each word is sung, chords then land on words
+  const homeLyrics = () => { const el = $('#ly-home'); const v = el ? el.value.trim() : ''; return v || null; };
+  const clearHomeLyrics = () => { const el = $('#ly-home'); if (el) el.value = ''; const d = $('#drop-ly'); if (d) d.open = false; };
+  async function resampleBuf(buf, rate, chans) {
+    const len = Math.max(1, Math.ceil(buf.duration * rate)), oc = new OfflineAudioContext(chans, len, rate), src = oc.createBufferSource();
+    src.buffer = buf; src.connect(oc.destination); src.start(); const out = await oc.startRendering();
+    return chans === 2 ? [out.getChannelData(0), out.getChannelData(1)] : [out.getChannelData(0)];
+  }
+  let syncWorker = null;
+  const assetBase = () => new URL('.', location.href).href;
+  function getWorker() { if (!syncWorker) syncWorker = new Worker(assetBase() + 'sync-worker.js'); return syncWorker; }
+  async function audioBufferOf(song) {
+    if (song._buf) return song._buf;
+    if (!song.audioURL) return null;
+    const ab = await (await fetch(song.audioURL)).arrayBuffer(); return ac().decodeAudioData(ab);
+  }
+  function asBar(p, label) {
+    const b = $('#as-bar'); if (!b) return;
+    if (p == null) { b.hidden = true; return; }
+    b.hidden = false; b.querySelector('i').style.width = Math.round(p * 100) + '%'; b.querySelector('span').textContent = label;
+  }
+  async function autoSync(song, buf) {
+    if (!song || !song.lyrics || !song.lyrics.length) return;
+    if (!window.Worker || !window.OfflineAudioContext) { toast('Trình duyệt này chưa tự khớp lời được. Dùng Tự bấm theo nhạc nhé.'); return; }
+    if (song._syncing) return; song._syncing = true;
+    if (S.song === song) renderSong();
+    try {
+      buf = buf || await audioBufferOf(song);
+      if (!buf) { song._syncing = false; toast('Cần nhạc của bài để khớp lời. Gắn file nhạc, hoặc mở lại link YouTube cho TRÒN nghe.', 5000); return; }
+      song._buf = buf;
+      if (S.song === song) asBar(0.01, 'Đang chuẩn bị nghe lời');
+      const [[L, R], [x16]] = await Promise.all([resampleBuf(buf, 22050, 2), resampleBuf(buf, 16000, 1)]);
+      const lines = song.lyrics.map(l => ({ text: l.text, sec: !!l.sec }));
+      const w = getWorker();
+      const res = await new Promise((resolve, reject) => {
+        w.onmessage = e => { const m = e.data; if (m.type === 'progress') { if (S.song === song) asBar(m.p, m.label); } else if (m.type === 'done') resolve(m); else if (m.type === 'error') reject(new Error(m.message)); };
+        w.onerror = e => reject(new Error(e.message || 'worker'));
+        const Lc = new Float32Array(L), Rc = new Float32Array(R), Xc = new Float32Array(x16);
+        w.postMessage({ type: 'run', L: Lc, R: Rc, x16: Xc, lines, base: assetBase() }, [Lc.buffer, Rc.buffer, Xc.buffer]);
+      });
+      const per = song.lyrics.map(() => []);
+      res.words.forEach(x => { if (per[x.line]) per[x.line].push({ s: x.s, e: x.e }); });
+      song.lyrics.forEach((l, i) => { const ws = per[i]; if (ws.length) { l.t = Math.max(0, ws[0].s - 0.05); l.w = ws; } });
+      song.lyricsAuto = { how: res.how, lang: res.lang, at: Date.now() };
+      if (S.song === song) { asBar(null); S.mode = 'sheet'; renderSong(); saveYtCache(); }
+      toast(res.how === 'whisper' ? 'Đã khớp lời: hợp âm nằm trên từng chữ. Chữ nào lệch, chạm mốc giờ cuối câu để chỉnh.' : 'Đã khớp lời gần đúng (chưa tải được bộ nghe lời). Câu nào lệch, chạm mốc giờ cuối câu để chỉnh.', 6000);
+    } catch (err) {
+      console.warn('auto sync', err); if (S.song === song) asBar(null);
+      toast(location.protocol === 'file:' ? 'Mở TRÒN qua web (tron.vn) để tự khớp lời. Ở đây dùng Tự bấm theo nhạc nhé.' : 'Chưa tự khớp lời được lần này. Thử lại, hoặc dùng Tự bấm theo nhạc.', 5000);
+    }
+    song._syncing = false; if (S.song === song && !song.lyricsAuto) renderSong();
+  }
+
   // blank lines start a new section; header lines such as "ĐK:", "[Chorus]", "Verse 2" name it
   const SEC = [[/^(đk|dk|điệp khúc|diep khuc|chorus|refrain|hook)$/, 'Điệp khúc'], [/^(verse|phiên khúc|phien khuc|pk)$/, 'Phiên khúc'], [/^(bridge|cầu nối)$/, 'Cầu nối'], [/^(intro|dạo đầu)$/, 'Dạo đầu'], [/^(outro|kết|coda|ending)$/, 'Kết'], [/^(gian tấu|interlude|solo)$/, 'Gian tấu'], [/^(rap)$/, 'Rap'], [/^(pre-?chorus|tiền điệp khúc)$/, 'Tiền điệp khúc']];
   function secLabel(line) {
@@ -1207,7 +1273,7 @@
   $('#s-lyrics').addEventListener('click', () => {
     const cur = (S.song.lyrics || []).map(l => (l.sec || l.label ? '\n' : '') + (l.label ? l.label + ':\n' : '') + l.text).join('\n').trim();
     modal(`<h3>Lời bài hát</h3><p class="muted small">Dán lời, mỗi câu hát một dòng. Nếu lời có mốc thời gian dạng LRC, ví dụ <code>[00:12.30]Câu hát</code>, TRÒN tự khớp luôn. Lời chỉ lưu trên máy bạn, không đăng công khai.</p><textarea id="ly-in" placeholder="Dán lời ở đây…">${esc(cur)}</textarea>
-      <div class="row wrap" style="margin-top:12px;justify-content:flex-end"><button class="btn" data-close>Đóng</button><button class="btn" id="ly-save">Lưu lời</button>${hasAudio() ? '<button class="btn primary" id="ly-sync">Lưu và khớp lời</button>' : ''}</div>`);
+      <div class="row wrap" style="margin-top:12px;justify-content:flex-end"><button class="btn" data-close>Đóng</button><button class="btn" id="ly-save">Lưu lời</button>${hasAudio() ? '<button class="btn" id="ly-tap">Tự bấm theo nhạc</button><button class="btn primary" id="ly-sync">Lưu và tự khớp lời</button>' : ''}</div>`);
     const save = () => {
       const raw = $('#ly-in').value;
       if (LY.isLRC(raw)) { S.song.lyrics = LY.parseLRC(raw).map(l => ({ text: l.text, t: l.t })); closeModal(); return 'lrc'; }
@@ -1215,11 +1281,12 @@
     };
     const doneLrc = () => { S.mode = 'sheet'; renderSong(); saveYtCache(); toast('Lời có mốc thời gian, TRÒN đã tự khớp với nhạc.', 4000); };
     $('#ly-save').onclick = () => { if (save() === 'lrc') return doneLrc(); S.mode = 'sheet'; renderSong(); };
-    if ($('#ly-sync')) $('#ly-sync').onclick = () => { if (save() === 'lrc') return doneLrc(); startSync(); };
+    if ($('#ly-sync')) $('#ly-sync').onclick = () => { if (save() === 'lrc') return doneLrc(); S.mode = 'sheet'; renderSong(); autoSync(S.song); };
+    if ($('#ly-tap')) $('#ly-tap').onclick = () => { if (save() === 'lrc') return doneLrc(); startSync(); };
   });
   function startSync() {
     const L = S.song.lyrics; if (!L || !L.length) return;
-    L.forEach(l => l.t = null);
+    L.forEach(l => { l.t = null; delete l.w; });
     if (S.sync && S.sync.timer) clearInterval(S.sync.timer);
     S.sync = { i: 0 }; S.mode = 'sheet'; renderSong(); closePanel(); document.body.classList.add('syncing');
     const bar = $('#sync-bar'); bar.hidden = false;
@@ -1242,7 +1309,7 @@
   // ---- save / export / edit
   $('#s-title').addEventListener('blur', () => { S.song.title = $('#s-title').textContent.trim() || 'Chưa đặt tên'; });
   $('#s-save').addEventListener('click', () => {
-    const list = store.get('songs', []); const s = { ...S.song }; delete s.audioURL; delete s.truth;
+    const list = store.get('songs', []); const s = { ...S.song }; delete s.audioURL; delete s.truth; delete s._buf; delete s._syncing;
     if (s.yt) store.set('yt:' + s.yt.id, s);
     s.saved = Date.now(); if (s.source === 'library') { s.id = 'u' + Date.now(); s.source = 'user'; S.song.id = s.id; S.song.source = 'user'; }
     const i = list.findIndex(x => x.id === s.id); if (i >= 0) list[i] = s; else list.unshift(s);

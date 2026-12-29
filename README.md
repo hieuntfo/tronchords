@@ -8,7 +8,16 @@ Hợp âm cho mọi bài hát: thả file nhạc, thu micro hoặc mở YouTube 
 - `supabase/migrations/` — bảng đóng góp, bảng bài đã duyệt, quyền và giới hạn. Supabase tự chạy khi nối với kho GitHub, hoặc dán vào SQL Editor.
 - `tools/choco-import.js` — dựng lại Kho mở từ bản sao ChoCo: `node tools/choco-import.js /duong/dan/choco`.
 - `data/db-snapshot.json` — bản chụp bảng TronChords database, nhúng vào trang cho khung xem của Claude.
-- `test/` — kiểm thử bằng Playwright (`python3 test/<tên>.py`) và Node (`node test/db-test.js`, `node test/eval.js`).
+- `test/` — kiểm thử bằng Playwright (`python3 test/<tên>.py`) và Node (`node test/db-test.js`, `node test/eval.js`, `node test/lyricsync-test.js`). `test/autosync.py` chạy trọn luồng nhạc + lời trong Chrome, cần một bài JamendoLyrics trên máy.
+
+## Tự khớp lời (nhạc + lời → hợp âm trên từng chữ)
+Người dùng dán lời rồi đưa nhạc vào (file, link YouTube, micro). Mọi thứ chạy trong trình duyệt, trong `public/sync-worker.js`:
+1. `src/voice.js` — mạng nhỏ của TRÒN (67 nghìn tham số, `public/models/voice.json`) tìm chỗ có giọng hát và chỗ bắt đầu mỗi chữ, 50 khung một giây.
+2. `src/whisper.js` + `src/wsync.js` — Whisper tiny nhiều ngôn ngữ (ONNX 8-bit, `public/models/whisper-tiny/`, chạy bằng ONNX Runtime Web trong `public/vendor/ort/`). Bài cắt thành cửa sổ 30 giây, mỗi 15 giây một cửa sổ; mỗi cửa sổ được ép đọc phần lời có thể nằm trong đó, cross-attention cho biết chữ nào ở đâu, xác suất từng token cho biết chữ đó có thật được hát ở đây không.
+3. `src/lyricsync.js` — một lượt quy hoạch động cho cả bài: mỗi chữ dài theo số âm tiết (tiếng Việt: mỗi chữ một âm tiết), nằm trên chỗ có giọng hát, ở nơi Whisper nghe thấy nó. Rồi mỗi hợp âm đặt lên chữ đang hát.
+
+Đo trên JamendoLyrics MultiLang (79 bài tiếng Anh, Pháp, Đức, Tây Ban Nha có mốc từng chữ): chỉnh trên 59 bài, chấm trên 20 bài chưa dùng tới. Đầu câu lệch ≤ 0,5 giây: 78%, ≤ 1 giây: 84%; hợp âm đúng chữ hoặc lệch một chữ: 87,5% (cách khớp cũ chỉ dùng năng lượng: 3%, 4%, 5%). Tiếng Việt chưa có bộ đo.
+Mạng giọng hát được huấn luyện lại chỉ trên 22 bài có giấy phép CC cho phép dùng thương mại (BY, BY-SA, BY-ND); ghi công ở `public/models/NOTICE.txt`. Công cụ huấn luyện, đo: `tools/lyricsync/` (cần bản sao JamendoLyrics, không có trong kho).
 
 ## Dựng
 ```

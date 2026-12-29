@@ -13,7 +13,7 @@ async def main():
         print('nowbar:', await pg.is_visible('#nowcard'), (await pg.inner_text('#nowcard')).replace('\n',' '))
         await pg.screenshot(path='shots/nowbar.png')
         await pg.click('#p-play')
-        await pg.click('[data-ly=open]'); await pg.fill('#ly-in', 'Câu hát thứ nhất\nCâu hát thứ hai\nCâu hát thứ ba\nCâu hát thứ tư'); await pg.click('#ly-sync'); await pg.wait_for_timeout(2200)
+        await pg.click('[data-ly=open]'); await pg.fill('#ly-in', 'Câu hát thứ nhất\nCâu hát thứ hai\nCâu hát thứ ba\nCâu hát thứ tư'); await pg.click('#ly-tap'); await pg.wait_for_timeout(2200)
         for i in range(4): await pg.keyboard.press('Space'); await pg.wait_for_timeout(2000)
         await pg.wait_for_timeout(300)
         chips = await pg.eval_on_selector_all('#sheet .lt', 'e=>e.map(x=>x.textContent)'); print('line chips:', chips)

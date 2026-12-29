@@ -711,3 +711,18 @@ details p{margin:.6em 0 .2em;color:var(--ink2)}
 .rv-tabs{margin:12px 0 4px}
 .rp-item .rp-detail{white-space:pre-wrap;font-size:.9rem;margin:6px 0 0}
 .hd-item{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+
+/* lyrics box on the home card, auto-sync progress */
+.drop-ly{width:100%;max-width:560px;margin:14px auto 0;text-align:left}
+.drop-ly summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:center;gap:8px;font-size:.9rem;font-weight:600;color:inherit;opacity:.88;padding:6px 0}
+.drop-ly summary::-webkit-details-marker{display:none}
+.drop-ly[open] summary{opacity:1}
+.drop-ly textarea{width:100%;min-height:150px;margin-top:8px;border-radius:14px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:inherit;font:15px/1.5 inherit;padding:12px 14px;resize:vertical}
+.drop-ly textarea:focus{outline:2px solid var(--accent);outline-offset:1px}
+.drop-ly p{margin:8px 2px 0;font-size:.8rem;opacity:.72;line-height:1.45}
+.as-bar{display:flex;align-items:center;gap:12px;margin:0 0 14px;padding:10px 14px;border-radius:14px;background:var(--accent-soft)}
+.as-bar[hidden]{display:none}
+.as-bar .bar{flex:0 0 160px;height:6px;border-radius:99px;background:rgba(0,0,0,.08);overflow:hidden}
+.as-bar .bar i{display:block;height:100%;width:0;background:var(--accent);border-radius:inherit;transition:width .3s}
+.as-bar span{font-size:.88rem;font-weight:600}
+@media (max-width:699px){.as-bar .bar{flex-basis:90px}}

@@ -187,6 +187,13 @@
 
     // --- chord decoding
     const tpl = buildTemplates();
+    // "no chord" only where the music is really quiet compared with the rest of the song:
+    // dense real mixes give flat chroma, and a flat template would otherwise win whole songs
+    // and where the chroma is much flatter than is usual for this song (drums only, noise)
+    const enSorted = segs.map(s => s.energy).sort((a, b) => a - b), enMed = enSorted[enSorted.length >> 1] || 0;
+    const flat = s => { let a = 0, q = 0; for (let i = 0; i < 12; i++) { a += s.chroma[i]; q += s.chroma[i] * s.chroma[i]; } return q > 0 ? a / Math.sqrt(12 * q) : 1; };
+    const fl = segs.map(flat), flSorted = [...fl].sort((a, b) => a - b), flMed = flSorted[flSorted.length >> 1] || 0.9;
+    segs.forEach((s, i) => { s.quiet = s.energy < Math.max(1e-3, 0.12 * enMed); s.flatN = (fl[i] - flMed) / Math.max(0.02, 1 - flMed) > 0.4; });
     const emis = segs.map(s => emission(s, tpl, key));
     // pass 1: uniform transitions
     let path = viterbi(emis, tpl.length, () => 0.62);
@@ -407,7 +414,7 @@
     const c = seg.chroma, b = seg.bass;
     const nc = Math.hypot(...c) || 1e-9, nb = Math.max(...b) || 1e-9;
     const e = new Float64Array(tpl.length);
-    const quiet = seg.energy < 1e-3;
+    const quiet = seg.quiet != null ? seg.quiet : seg.energy < 1e-3;
     for (let k = 0; k < tpl.length; k++) {
       const t = tpl[k]; let s = 0;
       for (let i = 0; i < 12; i++) s += t.v[i] * c[i];
@@ -420,7 +427,7 @@
         bassTerm = 0.7 * bassTerm + 0.3 * bestOther;
       }
       e[k] = 14 * s + 1.4 * bassTerm + t.prior + diatonicBonus(t, key);
-      if (t.root < 0) e[k] = quiet ? 20 : 14 * s + t.prior;
+      if (t.root < 0) e[k] = quiet ? 20 : 14 * s + t.prior - (seg.flatN ? 0 : 6);
     }
     return e;
   }

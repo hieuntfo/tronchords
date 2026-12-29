@@ -85,6 +85,10 @@
         <button class="btn lg" id="tabrec" hidden title="Nghe âm thanh của một tab đang phát nhạc (YouTube, Spotify…) và soạn ngay"><svg class="ic"><use href="#i-tab"/></svg>Nghe tab đang phát</button>
       </div>
       <div class="drop-yt"><svg class="ic"><use href="#i-link"/></svg><input id="yt" placeholder="Hoặc dán link YouTube…" inputmode="url" aria-label="Link YouTube"><button class="btn sm" id="yt-go">Mở</button></div>
+      <details class="drop-ly" id="drop-ly"><summary><svg class="ic sm"><use href="#i-pen"/></svg>Có lời bài hát? Dán vào, TRÒN tự đặt hợp âm lên đúng chữ</summary>
+        <textarea id="ly-home" spellcheck="false" placeholder="Mỗi câu hát một dòng. Để trống một dòng giữa các đoạn.&#10;ĐK: hoặc [Chorus] để đánh dấu điệp khúc."></textarea>
+        <p>Dùng được với file nhạc, link YouTube và micro. TRÒN nghe giọng hát để biết câu nào hát lúc nào, rồi đặt từng hợp âm lên chữ đang hát. Lời chỉ ở trên máy bạn.</p>
+      </details>
       <div class="drop-foot"><button class="link" id="demo">Thử ngay với bài mẫu có đáp án →</button><button class="link" id="new-manual"><svg class="ic sm"><use href="#i-pen"/></svg>Soạn tay</button></div>
       <div class="progress" id="prog" hidden><div class="bar"><i></i></div><span></span></div>
     </div>
@@ -150,6 +154,7 @@
         <div class="subtabs" id="sheet-tabs" hidden><button data-v="sheet" class="on">Lời + hợp âm</button><button data-v="grid">Ô nhịp</button></div>
         <span class="legend" id="legend"><i class="lg-low"></i>máy chưa chắc · chạm để sửa</span>
       </div>
+      <div class="as-bar" id="as-bar" hidden role="status" aria-live="polite"><div class="bar"><i></i></div><span></span></div>
       <div class="open-note" id="open-note" hidden>
         <p><b>Bản này chỉ có hợp âm.</b> Kho mở không kèm lời vì lời bài hát thuộc bản quyền của tác giả. Bạn có bản có lời do mình soạn hoặc được phép dùng? Dán vào để tập, bản đó chỉ lưu trên máy bạn.</p>
         <button class="btn" id="open-lyr">Dán bản có lời</button>
@@ -271,7 +276,7 @@
 
       <h3 id="g-nhanh">Bắt đầu trong 1 phút</h3>
       <ol class="g-steps">
-        <li><b>Đưa bài hát vào.</b> Ở <a href="#soan" data-go="compose">trang chủ</a>, thả file mp3 vào khung lớn, bấm Thu bằng micro, hoặc dán link YouTube.</li>
+        <li><b>Đưa bài hát vào.</b> Ở <a href="#soan" data-go="compose">trang chủ</a>, thả file mp3 vào khung lớn, bấm Thu bằng micro, hoặc dán link YouTube. Có lời bài hát thì mở ô <b>Có lời bài hát?</b> và dán vào trước: TRÒN tự đặt hợp âm lên đúng chữ.</li>
         <li><b>Chờ vài giây.</b> TRÒN dò nhịp, tìm tông và soạn hợp âm cho từng phách. Bài 4 phút thường xong trong vài giây.</li>
         <li><b>Soát chỗ gạch đứt.</b> Hợp âm có gạch đứt màu cam bên dưới là chỗ máy chưa chắc. Chạm vào để nghe thử hoặc chọn hợp âm khác.</li>
         <li><b>Đàn theo.</b> Bấm nút phát ở dock dưới cùng. Hợp âm đang vang sáng lên, thanh Đang → Tiếp đếm phách tới lần đổi.</li>
@@ -323,9 +328,11 @@
 
       <h3 id="g-loi">Lời bài hát</h3>
       <ul>
-        <li><b>Lời có sẵn trong file nhạc</b> hoặc <b>file .lrc</b> thả kèm: TRÒN lấy ngay, có mốc thời gian thì tự khớp.</li>
-        <li><b>Dán lời dạng LRC</b> (dòng có <code>[phút:giây]</code> ở đầu): tự khớp.</li>
-        <li><b>Dán lời thường:</b> bấm Lời bài hát, dán, bấm Lưu và khớp lời. Nhạc phát từ đầu, bấm phím cách khi mỗi câu bắt đầu. Câu nào khớp xong hiện ngay kèm hợp âm.</li>
+        <li><b>Tự khớp lời (mới):</b> dán lời vào ô <b>Có lời bài hát?</b> ở trang chủ trước khi đưa nhạc vào, hoặc bấm Lời bài hát rồi <b>Lưu và tự khớp lời</b>. TRÒN nghe giọng hát để biết câu nào, chữ nào hát lúc nào, rồi đặt từng hợp âm lên chữ đang hát. Bài 4 phút mất khoảng một phút; lần đầu tải bộ nghe lời 41 MB, các lần sau dùng lại.</li>
+        <li>Dùng được với file nhạc, link YouTube (TRÒN nghe khi video phát hết) và micro. Mọi thứ chạy trên máy bạn, không gửi nhạc hay lời đi đâu.</li>
+        <li><b>Lời có sẵn trong file nhạc</b> hoặc <b>file .lrc</b> thả kèm: TRÒN lấy ngay, có mốc thời gian thì khớp luôn, không cần nghe.</li>
+        <li><b>Dán lời dạng LRC</b> (dòng có <code>[phút:giây]</code> ở đầu): khớp luôn.</li>
+        <li><b>Tự bấm theo nhạc:</b> khi muốn tự khớp bằng tay, nhạc phát từ đầu, bấm phím cách khi mỗi câu bắt đầu.</li>
         <li>Dòng trống hoặc dòng "ĐK:", "[Chorus]" tách đoạn. Câu lặp lại nhiều lần được coi là điệp khúc.</li>
         <li>Câu nào lệch: bấm mốc giờ cuối câu để chỉnh. Cả bài lệch: nút Sớm hơn / Muộn hơn ở đầu bản soạn.</li>
       </ul>
@@ -372,7 +379,7 @@
       <details><summary>Tông hiện "Em (hoặc G)" là sao?</summary><p>Hai tông dùng chung bộ hợp âm và cùng hóa biểu. Hợp âm để đàn vẫn đúng.</p></details>
       <details><summary>Đeo tai nghe thì thu micro được không?</summary><p>Không. Micro chỉ nghe được tiếng phát ra loa.</p></details>
       <details><summary>Vì sao video YouTube báo lỗi 153?</summary><p>Khung xem của Claude không cho nhúng trình phát YouTube. Dùng cách 2 bước bằng micro, hoặc mở TRÒN ở tron.vn.</p></details>
-      <details><summary>Máy có tự khớp lời được không?</summary><p>Chưa. Tự khớp cần mô hình nhận dạng giọng hát chạy trên server. Hiện tại lời tự khớp khi file có sẵn lời kèm mốc thời gian, có file .lrc, hoặc bạn dán lời dạng LRC.</p></details>
+      <details><summary>Máy có tự khớp lời được không?</summary><p>Có. TRÒN dùng hai bộ nghe chạy ngay trong trình duyệt: một mạng nhỏ của TRÒN tìm chỗ có giọng hát và chỗ bắt đầu mỗi chữ, và Whisper tiny của OpenAI (bản nhỏ, nhiều ngôn ngữ) nghe xem chữ nào trong lời bạn dán đang được hát. Đo trên 20 bài thật chưa dùng để chỉnh máy (tiếng Anh, Pháp, Đức, Tây Ban Nha; pop, rock, rap, ballad): 78% số câu bắt đầu lệch dưới 0,5 giây, 84% dưới 1 giây; 87,5% hợp âm rơi đúng chữ hoặc lệch một chữ. Tiếng Việt chưa có bộ bài để đo, kết quả sẽ được cập nhật. Câu nào lệch, chạm mốc giờ cuối câu để chỉnh.</p></details>
       <details><summary>File nhạc của tôi có bị tải lên mạng không?</summary><p>Không. Mọi phân tích chạy ngay trên máy bạn.</p></details>
     </div>
   </div>

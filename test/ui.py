@@ -35,7 +35,7 @@ async def main():
         await pg.screenshot(path='/home/claude/tron/shots/05-staff-piano.png', full_page=False)
         # lyrics sync flow
         await pg.click('#s-lyrics'); await pg.fill('#ly-in', 'Dòng một của bài\nDòng hai tiếp theo nhé\nDòng ba ngân dài\nDòng bốn kết thúc')
-        await pg.click('#ly-sync'); await pg.wait_for_timeout(2600)
+        await pg.click('#ly-tap'); await pg.wait_for_timeout(2600)
         for i in range(4):
             await pg.keyboard.press('Space'); await pg.wait_for_timeout(1800)
         await pg.wait_for_timeout(300)

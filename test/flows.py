@@ -35,7 +35,7 @@ async def main():
         m = await b.new_page(viewport={'width':390,'height':844}, device_scale_factor=2); m.on('pageerror', lambda e: errs.append(str(e)))
         await m.goto(URL); await m.wait_for_timeout(300); await m.click('#demo'); await m.wait_for_selector('#v-song.on', timeout=60000); await m.wait_for_timeout(300)
         await m.click('#s-lyrics'); await m.fill('#ly-in', 'Câu một của bài\nCâu hai tiếp theo\n\nĐK:\nCâu ba ngân dài\nCâu bốn kết thúc')
-        await m.click('#ly-sync'); await m.wait_for_timeout(1500); await m.click('#sy-mark'); await m.wait_for_timeout(1300); await m.click('#sy-mark'); await m.wait_for_timeout(500)
+        await m.click('#ly-tap'); await m.wait_for_timeout(1500); await m.click('#sy-mark'); await m.wait_for_timeout(1300); await m.click('#sy-mark'); await m.wait_for_timeout(500)
         await m.screenshot(path='shots/f-phone-sync.png')
         dock = await m.evaluate("document.querySelector('#dock').getBoundingClientRect().top"); print('phone sync: dock top', round(dock), '| sync bar visible', await m.is_visible('#sync-bar'))
         await m.click('#sy-done'); await m.wait_for_timeout(300)
