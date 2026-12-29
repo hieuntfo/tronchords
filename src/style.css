@@ -694,3 +694,20 @@ details p{margin:.6em 0 .2em;color:var(--ink2)}
 .open-note p{margin:0;flex:1 1 320px;font-size:.92rem;line-height:1.5}
 .open-note .btn{flex:none}
 .sheet-bar[hidden],.legend[hidden]{display:none}
+
+/* copyright: rights picker, song footer, reports */
+.cb-rt{margin-top:12px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;display:grid;gap:8px}
+.cb-rt>b{font-size:.9rem}
+.cb-rt .hint{margin:0;font-size:.84rem;color:var(--ink2)}
+.cb-rt .hint.warn{color:var(--warn,#b45309)}
+.s-foot{margin:14px 4px 0;font-size:.84rem;color:var(--ink2);display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
+.s-foot .link{font-size:inherit}
+.rt-b{display:inline-block;font-size:.74rem;font-weight:700;border-radius:999px;padding:1px 8px;background:var(--accent-soft);color:var(--accent-ink)}
+.rt-b.ugc{background:#fff1d6;color:#8a5300}
+.rt-b.none{background:var(--line);color:var(--ink2)}
+.rp-form{display:grid;gap:10px}
+.rp-form label{display:grid;gap:4px;font-size:.86rem;font-weight:600}
+.rp-form textarea{min-height:110px}
+.rv-tabs{margin:12px 0 4px}
+.rp-item .rp-detail{white-space:pre-wrap;font-size:.9rem;margin:6px 0 0}
+.hd-item{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}

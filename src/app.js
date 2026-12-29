@@ -185,7 +185,8 @@
   // guide: table of contents scrolls in place, demo button runs the sample song
   document.addEventListener('click', e => {
     const a = e.target.closest('.g-toc a'); if (a) { e.preventDefault(); const t = document.getElementById(a.getAttribute('href').slice(1)); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
-    if (e.target.closest('[data-guide="demo"]')) { go('compose'); $('#demo').click(); }
+    if (e.target.closest('[data-guide="demo"]')) { go('compose'); $('#demo').click(); return; }
+    const gl = e.target.closest('[data-guide^="g-"]'); if (gl) { e.preventDefault(); closeModal(); go('guide'); setTimeout(() => { const t = document.getElementById(gl.dataset.guide); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60); }
   });
 
   // ======================================================================
@@ -508,6 +509,10 @@
     $('#export-menu [data-x="attach"]').hidden = !song.timeline;
     $('#export-menu [data-x="suggest"]').hidden = song.source !== 'library';
     $('#export-menu [data-x="contribute"]').hidden = song.source === 'library';
+    $('#export-menu [data-x="report"]').hidden = song.source !== 'library';
+    $('#export-menu [data-x="hide"]').hidden = !(song.source === 'library' && CM.isAdmin && (CM.backend === 'cloud' || CM.db));
+    const ft = $('#s-foot'); ft.hidden = song.source !== 'library';
+    if (song.source === 'library') ft.innerHTML = `<span>Nguồn: ${esc(song.license || (song.community ? 'Cộng đồng đóng góp' : 'Kho TRÒN'))}</span><button class="link" id="ft-report">Báo vi phạm bản quyền</button><button class="link" data-guide="g-banquyen">Điều khoản</button>`;
     $('#c-bpm').value = song.bpm || 90;
     CLK.base = 0; CLK.on = false; CLK.rate = +$('#p-rate').value || 1; setPlayIcon('play');
     $('#p-time').textContent = '0:00'; $('#p-seek').value = 0; $('#p-seek').style.setProperty('--p', '0%');
@@ -543,8 +548,8 @@
       if (s.truth) tags.push(`<span class="score">Khớp đáp án ${Math.round(scoreAgainstTruth(s) * 100)}%</span>`);
     }
     if (s.verified) tags.push('<span class="score">✓ Đã duyệt</span>'); else if (s.draft) tags.push('<span class="tag warn">Bản nháp</span>');
-    if (s.community) tags.push('<span class="tag">Cộng đồng đóng góp</span>');
-    if (s.license) tags.push(`<span class="tag">${esc(s.license)}</span>`);
+    if (s.community) tags.push(`<span class="tag">Cộng đồng đóng góp${RIGHTS[s.rights] ? ' · ' + esc(RIGHTS[s.rights].tag) : ''}</span>`);
+    if (s.license && !(s.community && s.license === 'Cộng đồng đóng góp')) tags.push(`<span class="tag">${esc(s.license)}</span>`);
     if (s.ytWatch && /^https:\/\/www\.youtube\.com\//.test(s.ytWatch)) tags.push(`<a class="tag" href="${esc(s.ytWatch)}" target="_blank" rel="noopener">Nguồn: YouTube ↗</a>`);
     $('#s-meta').innerHTML = tags.join('');
     $('#c-tr').textContent = (S.tr > 0 ? '+' : '') + S.tr; $('#c-capo').textContent = S.capo;
@@ -1270,6 +1275,8 @@
     $('#export-menu').hidden = true;
     if (x === 'attach') return $('#attach-file').click();
     if (x === 'suggest' || x === 'contribute') return openContrib(S.song, x === 'suggest' ? 'edit' : 'new');
+    if (x === 'report') return openReport(S.song);
+    if (x === 'hide') return openHide(S.song);
     const txt = toChordPro(S.song);
     if (x === 'copy') { try { await navigator.clipboard.writeText(txt); toast('Đã chép bản ChordPro.'); } catch (err) { modal(`<h3>Bản ChordPro</h3><textarea>${esc(txt)}</textarea><div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn" data-close>Đóng</button></div>`); } }
     if (x === 'txt') saveText((S.song.title || 'tron') + '.txt', txt);
@@ -1399,6 +1406,7 @@
     return KM.chunks[file];
   }
   async function openKho(id) {
+    if (CM.hidden.has(id)) return toast('Bài này đã được gỡ theo yêu cầu của chủ sở hữu quyền.');
     const own = LIB.find(s => s.id === id); if (own) return openSong(JSON.parse(JSON.stringify(own))); // an edit in the sheet or an approved contribution wins
     const idx = await loadKho(), r = idx.rows.find(x => x[0] === id); if (!r) return toast('Không tìm thấy bài này.');
     const T = idx.topics[r[3]];
@@ -1416,7 +1424,7 @@
     }
     const idx = KM.idx, q = norm($('#lib-q').value);
     chips.innerHTML = `<button class="chip${KM.topic < 0 ? ' on' : ''}" data-kt="-1">Tất cả (${nfmt(idx.n)})</button>` + idx.topics.map((t, i) => `<button class="chip${KM.topic === i ? ' on' : ''}" data-kt="${i}">${esc(t.name)} (${nfmt(t.n)})</button>`).join('');
-    const list = idx.rows.filter(r => (KM.topic < 0 || r[3] === KM.topic) && (!q || r.q.includes(q)));
+    const list = idx.rows.filter(r => !CM.hidden.has(r[0]) && (KM.topic < 0 || r[3] === KM.topic) && (!q || r.q.includes(q)));
     const show = list.slice(0, KM.shown);
     box.innerHTML = (list.length ? `<p class="km-count muted small">${nfmt(list.length)} bài${q ? ' khớp' : ''}${list.length > show.length ? `, đang hiện ${nfmt(show.length)}` : ''}</p>` : '') +
       show.map(r => { const T = idx.topics[r[3]], k = kAttr(r[4]); return `<div class="song-card km" data-kid="${esc(r[0])}" tabindex="0" role="button" aria-label="Mở bài ${esc(r[1])}"><div class="km-top"><span class="km-key ${k.c}" style="${k.s}">${esc(r[4] || '?')}</span><span class="small muted">${esc(r[6] || '4/4')}${r[5] ? ' · ' + r[5] + ' BPM' : ''}</span></div><h4>${esc(r[1])}</h4><div class="sub">${esc(r[2] || ' ')}</div><div class="foot"><span>${esc(T.name)}</span><span>Chỉ hợp âm</span></div></div>`; }).join('') +
@@ -1445,7 +1453,7 @@
     if (!cats.includes(libCat)) libCat = 'Tất cả';
     const list = all.filter(s => (libCat === 'Tất cả' || s.cat === libCat) && (!q || norm([s.title, s.artist, s.key, s.cat, (s.text || '')].join(' ')).includes(q)));
     let more = '';
-    if (q && KM.idx) { const n = KM.idx.rows.filter(r => r.q.includes(q)).length; if (n) more = `<p class="km-jump">Kho mở có <b>${nfmt(n)}</b> bài khớp “${esc($('#lib-q').value.trim())}”. <button class="link" id="km-jump">Xem trong Kho mở →</button></p>`; }
+    if (q && KM.idx) { const n = KM.idx.rows.filter(r => !CM.hidden.has(r[0]) && r.q.includes(q)).length; if (n) more = `<p class="km-jump">Kho mở có <b>${nfmt(n)}</b> bài khớp “${esc($('#lib-q').value.trim())}”. <button class="link" id="km-jump">Xem trong Kho mở →</button></p>`; }
     $('#lib-list').innerHTML = more + (list.map(s => songCard(s, s.cat === 'Bài của tôi')).join('') || '<p class="muted">Không có bài nào khớp trong Kho TRÒN. Thử Kho mở, hoặc tự soạn bài mới ở mục Soạn hợp âm.</p>');
     if (q && !KM.idx && !KM.err) loadKho().then(() => { if (libMode === 'tron' && curView === 'library') renderLibrary(); }, () => { });
   }
@@ -1467,7 +1475,20 @@
   // Stored in this page's own database (signed-in owner and invited editors can write).
   // Anyone else keeps the contribution in "Bài của tôi" and can copy it as a row for the sheet.
   // ======================================================================
-  const CM = { db: null, user: null, canWrite: null, isAdmin: false, me: null, overlay: {}, pending: [], names: {} };
+  const CM = { db: null, user: null, canWrite: null, isAdmin: false, me: null, overlay: {}, pending: [], names: {}, hidden: new Map(), reports: [] };
+  // what the contributor declares about the lyrics in a chart. Economic rights end on 31/12 of the 50th year after the author's death.
+  const PD_YEAR = new Date().getFullYear() - 51;
+  const RIGHTS = {
+    chords: { label: 'Chỉ có hợp âm, không có lời', tag: 'Chỉ hợp âm' },
+    own: { label: 'Tôi là tác giả bài hát', tag: 'Tác giả tự đăng' },
+    permit: { label: 'Tác giả hoặc đơn vị giữ quyền đã đồng ý cho đăng', tag: 'Đăng có phép' },
+    folk: { label: `Dân ca, hoặc tác giả đã mất từ năm ${PD_YEAR} trở về trước`, tag: 'Dân ca / hết hạn bảo hộ' },
+    ugc: { label: 'Bài có bản quyền: đăng để tập đàn, gỡ khi chủ quyền yêu cầu', tag: 'Đăng để tập đàn' },
+  };
+  const ugcOn = () => (window.TRON_CONFIG || {}).ugcLyrics !== false;
+  const hasLyrics = cp => TT.parseChordPro(cp || '').body.some(b => b.segs && b.segs.some(sg => /\p{L}{2,}/u.test(sg.text || '')));
+  const rightsBadge = r => RIGHTS[r] ? `<span class="rt-b ${r === 'ugc' ? 'ugc' : ''}">${esc(RIGHTS[r].tag)}</span>` : '<span class="rt-b none">Chưa khai quyền</span>';
+  $$('.pd-year').forEach(el => el.textContent = PD_YEAR);
   const ytOk = u => /^https:\/\/(www\.|m\.)?(youtube\.com|youtu\.be)\//.test(String(u || ''));
   function mergeLib() {
     const m = new Map(LIB_BASE.map(s => [s.id, s]));
@@ -1476,18 +1497,21 @@
       m.set(id, { id, source: 'library', db: true, community: true, verified: true,
         title: String(v.title).slice(0, 200), artist: String(v.artist || '').slice(0, 200), cat: String(v.cat || 'Khác').slice(0, 60),
         key: TT.parseChord(key) ? key : '', bpm: clamp(+v.bpm || 90, 30, 260), time: tm ? tm[0] : '4/4', capo: clamp(+v.capo || 0, 0, 9),
-        text: DBM.chordsOverToChordPro(String(v.text).slice(0, 30000), TT.parseChord), license: String(v.license || '').slice(0, 120), ytWatch: ytOk(v.yt) ? v.yt : null, by: v.by || null, at: v.at || null });
+        text: DBM.chordsOverToChordPro(String(v.text).slice(0, 30000), TT.parseChord), license: String(v.license || '').slice(0, 120), rights: RIGHTS[v.rights] ? v.rights : '', ytWatch: ytOk(v.yt) ? v.yt : null, by: v.by || null, at: v.at || null });
     }
-    LIB = [...m.values()];
+    LIB = [...m.values()].filter(s => !CM.hidden.has(s.id));
     if (typeof curView !== 'undefined' && curView === 'library') renderLibrary();
   }
   const CL = window.TronCloud || { enabled: false, on() { } };
-  const normC = c => c.song_id ? { id: c.id, kind: c.kind, songId: c.song_id, baseTitle: c.base_title, title: c.title, artist: c.artist, cat: c.cat, key: c.key, bpm: c.bpm, time: c.time, capo: c.capo, text: c.text, yt: c.yt, license: c.license, note: c.note, by: c.by, byName: c.by_name, at: c.created_at, raw: c } : c;
+  const normC = c => c.song_id ? { id: c.id, rights: c.rights || '', kind: c.kind, songId: c.song_id, baseTitle: c.base_title, title: c.title, artist: c.artist, cat: c.cat, key: c.key, bpm: c.bpm, time: c.time, capo: c.capo, text: c.text, yt: c.yt, license: c.license, note: c.note, by: c.by, byName: c.by_name, at: c.created_at, raw: c } : c;
   async function cloudRefresh() {
     CM.isAdmin = !!CL.admin; CM.me = CL.user ? CL.user.id : null; CM.canWrite = !!CL.user;
     if (CL.user && !$('#modal').hidden && $('#modal .lg')) closeModal();
+    try { const hs = await CL.hidden(); CM.hidden = new Map(hs.map(h => [h.song_id, { reason: h.reason || '', at: h.created_at || '' }])); } catch (e) { }
     try { const rows = await CL.songs(); const o = {}; rows.forEach(r => { if (r.title && r.text) o[r.id] = { ...r, at: r.approved_at }; }); CM.overlay = o; mergeLib(); } catch (e) { }
     if (CM.isAdmin) { try { CM.pending = (await CL.pending()).map(normC); } catch (e) { CM.pending = []; } } else CM.pending = [];
+    if (CM.isAdmin) { try { CM.reports = await CL.reports(); } catch (e) { CM.reports = []; } } else CM.reports = [];
+    if (libMode === 'mo' && curView === 'library') renderLibrary();
     renderContribBar(); renderLoginChip(); if (!$('#modal').hidden && $('#rv-list')) renderReviewList();
     // back from a Facebook / Google redirect with a contribution waiting
     if (CL.user) { let d = null; try { d = JSON.parse(sessionStorage.getItem('tron.draft') || 'null'); sessionStorage.removeItem('tron.draft'); } catch (e) { } if (d) { toast('Đã đăng nhập. Bản đóng góp của bạn vẫn còn đây.'); openContrib(d.base || null, d.kind, d.form); } }
@@ -1504,6 +1528,10 @@
       db.collection('songs').onSnapshot(snap => {
         const o = {}; snap.docs.forEach(d => { const v = d.data(); if (v && v.title && v.text) o[d.id] = v; });
         CM.overlay = o; mergeLib();
+      }, () => { });
+      db.collection('hidden').onSnapshot(snap => {
+        CM.hidden = new Map(snap.docs.map(d => { const v = d.data() || {}; return [d.id, { reason: v.reason || '', at: v.at || '' }]; }));
+        mergeLib(); if (!$('#modal').hidden && $('#rv-list')) renderReviewList();
       }, () => { });
       if (CM.isAdmin) db.collection('contrib').where('status', '==', 'pending').onSnapshot(snap => {
         CM.pending = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => String(b.at).localeCompare(String(a.at)));
@@ -1536,8 +1564,9 @@
   });
   function renderContribBar() {
     const b = $('#lib-review'); if (!b) return;
-    b.hidden = !CM.isAdmin; b.textContent = CM.pending.length ? `Duyệt đóng góp (${CM.pending.length})` : 'Duyệt đóng góp';
-    b.classList.toggle('live', CM.pending.length > 0);
+    const n = CM.pending.length + CM.reports.length;
+    b.hidden = !CM.isAdmin; b.textContent = CM.reports.length ? `Duyệt (${n})` : CM.pending.length ? `Duyệt đóng góp (${n})` : 'Duyệt đóng góp';
+    b.classList.toggle('live', n > 0);
   }
   async function nameOf(id, c) {
     if (!id) return 'Không rõ'; if (id === CM.me) return 'Bạn';
@@ -1571,7 +1600,7 @@
     const keep = { tr: S.tr, capo: S.capo, level: S.level, nota: S.nota }; Object.assign(S, { tr: 0, capo: 0, level: 2, nota: 'name' });
     try { return toChordPro(s).replace(/^\{(title|artist|key|capo|tempo|time):[^}]*\}\n?/gm, '').trim(); } finally { Object.assign(S, keep); }
   }
-  const sheetRow = d => [d.id || '', d.title, d.artist, d.cat, d.key, d.bpm, d.time, d.capo, d.text, d.yt || '', d.license || '', 'Nháp', d.note || ''];
+  const sheetRow = d => [d.id || '', d.title, d.artist, d.cat, d.key, d.bpm, d.time, d.capo, d.text, d.yt || '', [d.license, RIGHTS[d.rights] && RIGHTS[d.rights].tag].filter(Boolean).join(' · '), 'Nháp', d.note || ''];
   function openContrib(base, kind, form) {
     base = base || {}; const isEdit = kind === 'edit';
     if (form) base = { ...base, title: form.title, artist: form.artist, cat: form.cat, key: form.key, capo: form.capo, bpm: form.bpm, time: form.time, ytWatch: form.yt, text: form.text, source: base.source || 'library', id: base.id || form.songId };
@@ -1595,15 +1624,37 @@
         <div class="cb-pv"><div class="cb-pv-h"><b>Xem trước</b><span id="cb-check" class="small"></span></div><div class="sheet pv" id="cb-preview"></div></div>
       </div>
       <label class="wide">Ghi chú cho người duyệt<input class="input" id="cb-note" maxlength="300" placeholder="${isEdit ? 'Sửa gì, vì sao: ví dụ đoạn điệp khúc là F chứ không phải Dm' : 'Nguồn bản soạn, điệu, ghi chú khác'}"></label>
-      <label class="chk cb-ok"><input type="checkbox" id="cb-rights"> Tôi xác nhận lời bài hát trong bản soạn (nếu có) được phép đăng, hoặc tôi chỉ gửi dòng hợp âm.</label>
+      <div class="cb-rt"><b>Lời trong bản soạn thuộc loại nào?</b>
+        <select class="input" id="cb-rk"><option value="">Chọn một…</option>${Object.entries(RIGHTS).filter(([k]) => k !== 'ugc' || ugcOn()).map(([k, r]) => `<option value="${k}">${esc(r.label)}</option>`).join('')}</select>
+        <p class="hint" id="cb-rk-hint"></p>
+        <label class="chk cb-ok"><input type="checkbox" id="cb-rights"><span>Tôi chịu trách nhiệm về điều đã khai và đồng ý <a href="#" data-guide="g-banquyen">điều khoản bản quyền</a> của TRÒN.</span></label>
+      </div>
       <div class="row wrap" style="justify-content:flex-end;margin-top:14px"><button class="btn" data-close>Huỷ</button><button class="btn primary" id="cb-send">${isEdit ? 'Gửi đề xuất' : 'Gửi đóng góp'}</button></div>
     </div>`);
+    let autoChords = false;
+    const rkHint = () => {
+      const c = checkText($('#cb-text').value), ly = hasLyrics(c.cp), sel = $('#cb-rk'), h = $('#cb-rk-hint');
+      // chords-only text picks "Chỉ có hợp âm" by itself; lyrics added later undo that pick
+      if (!ly && c.good.length && !sel.value) { sel.value = 'chords'; autoChords = true; }
+      else if (ly && autoChords && sel.value === 'chords') { sel.value = ''; autoChords = false; }
+      const v = sel.value; let t = '', warn = false;
+      if (ly && v === 'chords') { t = 'Bản soạn đang có lời. Chọn đúng loại quyền của lời, hoặc xoá lời chỉ để lại dòng hợp âm.'; warn = true; }
+      else if (v === 'folk') t = 'Ghi xuất xứ ở ô Tác giả, ví dụ Dân ca quan họ Bắc Ninh, và giữ đúng lời gốc.';
+      else if (v === 'permit') t = 'Ghi ở ô Ghi chú ai đã đồng ý và bằng cách nào, để người duyệt kiểm tra.';
+      else if (v === 'ugc') t = 'Bản được duyệt sẽ ghi rõ là cộng đồng đăng để tập đàn. Chủ sở hữu quyền yêu cầu là TRÒN gỡ.';
+      else if (ly && !ugcOn()) t = 'Bài có bản quyền hiện chỉ nhận dòng hợp âm, chưa nhận lời.';
+      h.textContent = t; h.classList.toggle('warn', warn);
+    };
     const upd = () => {
+      rkHint();
       const c = checkText($('#cb-text').value);
       $('#cb-preview').innerHTML = previewHTML(c.cp, 60);
       $('#cb-check').innerHTML = c.good.length ? `<span class="ok-b">${c.good.length} hợp âm · ${c.uniq.length} loại</span>${c.converted ? ' · đã đổi từ kiểu hợp âm trên lời' : ''}${c.bad.length ? ` · <span class="dr-b">chưa hiểu: ${esc(c.bad.slice(0, 4).join(', '))}</span>` : ''}` : '<span class="dr-b">Chưa thấy hợp âm nào</span>';
       if (!$('#cb-key').value.trim() && c.good[0]) $('#cb-key').placeholder = TT.parseChord(c.good[0]).minor ? c.good[0].replace(/7|maj7|sus4|sus2/g, '') : c.good[0].replace(/7|maj7|sus4|sus2|m7/g, '');
     };
+    if (form && form.rights && RIGHTS[form.rights]) $('#cb-rk').value = form.rights;
+    else if (base.rights && RIGHTS[base.rights]) $('#cb-rk').value = base.rights;
+    $('#cb-rk').addEventListener('change', () => { autoChords = false; rkHint(); });
     let to = 0; $('#cb-text').addEventListener('input', () => { clearTimeout(to); to = setTimeout(upd, 200); }); upd();
     if (form && form.note) $('#cb-note').value = form.note;
     $('#cb-send').onclick = () => sendContrib(base, kind);
@@ -1613,14 +1664,19 @@
     const title = v('#cb-title');
     if (!title) { $('#cb-title').focus(); return toast('Cần có tên bài.'); }
     if (!c.good.length) { $('#cb-text').focus(); return toast('Bản soạn chưa có hợp âm nào TRÒN đọc được. Ví dụ đúng: [Am]Em đi về'); }
-    if (!$('#cb-rights').checked) return toast('Hãy tích ô xác nhận về lời bài hát trước khi gửi.');
+    const rk = $('#cb-rk').value, ly = hasLyrics(c.cp);
+    if (!RIGHTS[rk]) { $('#cb-rk').focus(); return toast('Chọn loại quyền của lời trong bản soạn.'); }
+    if (ly && rk === 'chords') { $('#cb-rk').focus(); return toast('Bản soạn có lời: chọn đúng loại quyền, hoặc xoá lời chỉ để lại hợp âm.'); }
+    if (rk === 'ugc' && !ugcOn()) return toast('Bài có bản quyền hiện chỉ nhận dòng hợp âm.');
+    if (rk === 'folk' && !v('#cb-artist')) { $('#cb-artist').focus(); return toast('Ghi xuất xứ dân ca ở ô Tác giả, ví dụ Dân ca Nam Bộ.'); }
+    if (!$('#cb-rights').checked) return toast('Hãy tích ô đồng ý điều khoản bản quyền trước khi gửi.');
     const key = v('#cb-key') || $('#cb-key').placeholder || '';
     if (key && !TT.parseChord(key)) { $('#cb-key').focus(); return toast('Tông chưa đúng. Ví dụ: C, Am, F#m, Bb'); }
     const yt = v('#cb-yt'); if (yt && !ytOk(yt)) { $('#cb-yt').focus(); return toast('Link YouTube cần bắt đầu bằng https://www.youtube.com/ hoặc https://youtu.be/'); }
     const d = {
       kind: kind === 'edit' ? 'edit' : 'new', songId: kind === 'edit' ? base.id : DBM.slug(title) + '-' + Date.now().toString(36).slice(-5), baseTitle: kind === 'edit' ? base.title : '',
       title, artist: v('#cb-artist'), cat: v('#cb-cat') || 'Khác', key: TT.parseChord(key) ? key : '', bpm: clamp(+v('#cb-bpm') || 90, 30, 260), time: v('#cb-time'), capo: clamp(+v('#cb-capo') || 0, 0, 9),
-      text: c.cp.slice(0, 30000), yt: yt || '', license: kind === 'edit' ? (base.license || '') : 'Cộng đồng đóng góp', note: v('#cb-note'), by: CM.me || null, at: new Date().toISOString(), status: 'pending',
+      text: c.cp.slice(0, 30000), yt: yt || '', license: kind === 'edit' ? (ly ? String(base.license || '').replace(/ · chỉ hợp âm$/, '') : (base.license || '')) : 'Cộng đồng đóng góp', rights: rk, note: v('#cb-note'), by: CM.me || null, at: new Date().toISOString(), status: 'pending',
     };
     if (CM.backend === 'cloud') {
       if (!CL.user) return openLogin('Đăng nhập để gửi bản này. Bản bạn đang soạn được giữ lại, đăng nhập xong là gửi tiếp được.', { kind, base: base && base.id ? { id: base.id, title: base.title, source: base.source, license: base.license } : null, form: d });
@@ -1651,23 +1707,112 @@
     $('#cb-dl').onclick = () => saveText('tron-dong-gop-' + d.songId + '.txt', `{title: ${d.title}}\n{artist: ${d.artist}}\n{key: ${d.key}}\n{tempo: ${d.bpm}}\n{time: ${d.time}}\n${d.capo ? `{capo: ${d.capo}}\n` : ''}\n${d.text}\n\n# Dòng cho bảng dữ liệu (tách bằng Tab):\n${row}\n`);
   }
   // ---- review (owner and editors)
-  function openReview() {
-    modal(`<div class="rv"><div class="row" style="justify-content:space-between;flex-wrap:wrap"><h3 style="margin:0">Duyệt đóng góp</h3><span class="muted small">Duyệt xong, bài hiện ngay trong Kho bài cho mọi người.</span></div><div id="rv-list"></div></div>`);
+  let rvTab = 'c';
+  function openReview(tab) {
+    rvTab = tab || (!CM.pending.length && CM.reports.length ? 'r' : 'c');
+    modal(`<div class="rv"><div class="row" style="justify-content:space-between;flex-wrap:wrap"><h3 style="margin:0">Duyệt</h3><span class="muted small" id="rv-sub"></span></div>
+      <div class="subtabs rv-tabs" id="rv-tabs"><button data-rt="c"></button><button data-rt="r"></button><button data-rt="h"></button></div><div id="rv-list"></div></div>`);
     renderReviewList();
   }
-  async function renderReviewList() {
+  function renderReviewList() {
+    const tabs = $('#rv-tabs'); if (!tabs) return;
+    const T = { c: `Đóng góp${CM.pending.length ? ` (${CM.pending.length})` : ''}`, r: `Báo vi phạm${CM.reports.length ? ` (${CM.reports.length})` : ''}`, h: `Bài đã gỡ${CM.hidden.size ? ` (${CM.hidden.size})` : ''}` };
+    $$('#rv-tabs button').forEach(b => { b.textContent = T[b.dataset.rt]; b.classList.toggle('on', b.dataset.rt === rvTab); });
+    tabs.querySelector('[data-rt="r"]').hidden = CM.backend !== 'cloud';
+    $('#rv-sub').textContent = rvTab === 'c' ? 'Duyệt xong, bài hiện ngay trong Kho bài cho mọi người.' : rvTab === 'r' ? 'Yêu cầu gỡ bài từ người giữ quyền. Phản hồi trong 24 giờ.' : 'Bài đang ẩn với mọi người. Hiện lại khi tranh chấp đã giải quyết.';
+    if (rvTab === 'r') return renderReportList();
+    if (rvTab === 'h') return renderHiddenList();
+    renderContribList();
+  }
+  async function renderContribList() {
     const box = $('#rv-list'); if (!box) return;
     if (!CM.pending.length) { box.innerHTML = '<p class="muted" style="margin:18px 0 4px">Chưa có đóng góp nào chờ duyệt.</p>'; return; }
     box.innerHTML = CM.pending.map(c => {
       const cur = c.kind === 'edit' ? LIB.find(s => s.id === c.songId) : null;
       let diff = '';
       if (cur) { const a = (cur.text || '').split('\n'), b = String(c.text || '').split('\n'); let ch = 0; for (let i = 0; i < Math.max(a.length, b.length); i++) if ((a[i] || '').trim() !== (b[i] || '').trim()) ch++; diff = ` · khác ${ch}/${Math.max(a.length, b.length)} dòng`; }
-      return `<div class="rv-item" data-rid="${esc(c.id)}"><div class="rv-h"><div><b>${esc(c.title)}</b> <span class="muted small">${esc(c.artist || '')}</span><div class="small muted">${c.kind === 'edit' ? `Đề xuất sửa “${esc(c.baseTitle || c.songId)}”` : 'Bài mới'} · <span data-who="${esc(c.by || '')}">…</span> · ${esc(fmtAt(c.at))}${diff} · tông ${esc(c.key || '?')} · ${esc(c.time || '4/4')}${c.capo ? ' · capo ' + (+c.capo) : ''} · ${esc(c.cat || '')}</div>${c.note ? `<div class="small rv-note">“${esc(c.note)}”</div>` : ''}</div>
+      return `<div class="rv-item" data-rid="${esc(c.id)}"><div class="rv-h"><div><b>${esc(c.title)}</b> <span class="muted small">${esc(c.artist || '')}</span><div class="small muted">${rightsBadge(c.rights)} ${c.kind === 'edit' ? `Đề xuất sửa “${esc(c.baseTitle || c.songId)}”` : 'Bài mới'} · <span data-who="${esc(c.by || '')}">…</span> · ${esc(fmtAt(c.at))}${diff} · tông ${esc(c.key || '?')} · ${esc(c.time || '4/4')}${c.capo ? ' · capo ' + (+c.capo) : ''} · ${esc(c.cat || '')}</div>${c.note ? `<div class="small rv-note">“${esc(c.note)}”</div>` : ''}</div>
         <div class="row"><button class="btn sm" data-rv="toggle">Xem</button><button class="btn sm" data-rv="no">Từ chối</button><button class="btn sm primary" data-rv="ok">Duyệt</button></div></div>
         <div class="rv-body" hidden><div class="rv-cols">${cur ? `<div><small class="muted">Bản đang dùng</small><div class="sheet pv">${previewHTML(cur.text, 40)}</div></div>` : ''}<div><small class="muted">${cur ? 'Bản đề xuất' : 'Bản soạn'}</small><div class="sheet pv">${previewHTML(c.text, 40)}</div></div></div></div></div>`;
     }).join('');
     $$('#rv-list [data-who]').forEach(async el => { const c = CM.pending.find(x => x.id === el.closest('.rv-item').dataset.rid); el.textContent = await nameOf(el.dataset.who, c); });
   }
+  // ---- copyright: takedown requests and hidden songs
+  const ROLE = { author: 'Tôi là tác giả', agent: 'Đơn vị được tác giả ủy quyền', other: 'Người khác phát hiện vi phạm' };
+  const titleOf = id => { const s = LIB_BASE.find(x => x.id === id) || CM.overlay[id]; if (s) return s.title; const r = KM.idx && KM.idx.rows.find(x => x[0] === id); return r ? r[1] : id; };
+  function openReport(song) {
+    if (!song) return;
+    modal(`<div class="rp-form"><h3 style="margin:0">Báo vi phạm bản quyền</h3>
+      <p class="muted small" style="margin:0">Bạn là tác giả hoặc đơn vị giữ quyền của <b>${esc(song.title)}</b> và không đồng ý để bản này xuất hiện trên TRÒN? Gửi yêu cầu, không cần tài khoản. TRÒN phản hồi trong 24 giờ.</p>
+      <label>Bạn là<select class="input" id="rp-role">${Object.entries(ROLE).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
+      <label>Họ tên hoặc tên đơn vị<input class="input" id="rp-name" maxlength="120" autocomplete="name"></label>
+      <label>Email hoặc số điện thoại để TRÒN phản hồi<input class="input" id="rp-contact" maxlength="160" autocomplete="email"></label>
+      <label>Bản này xâm phạm quyền thế nào<textarea class="input" id="rp-detail" maxlength="2000" placeholder="Ví dụ: tôi là tác giả bài hát và chưa cho phép đăng lời. Kèm link giấy chứng nhận hoặc bằng chứng nếu có."></textarea></label>
+      <label class="chk"><input type="checkbox" id="rp-true"> Thông tin tôi gửi là đúng sự thật.</label>
+      <p class="small muted" style="margin:0">Tên và liên hệ của bạn chỉ dùng để xử lý yêu cầu này.</p>
+      <div class="row wrap" style="justify-content:flex-end"><button class="btn" data-close>Huỷ</button><button class="btn primary" id="rp-send">Gửi yêu cầu</button></div></div>`);
+    $('#rp-send').onclick = async () => {
+      const d = { songId: song.id, title: song.title || '', role: $('#rp-role').value, name: $('#rp-name').value.trim(), contact: $('#rp-contact').value.trim(), detail: $('#rp-detail').value.trim() };
+      if (d.name.length < 2) { $('#rp-name').focus(); return toast('Cần họ tên hoặc tên đơn vị.'); }
+      if (d.contact.length < 5) { $('#rp-contact').focus(); return toast('Cần email hoặc số điện thoại để TRÒN phản hồi.'); }
+      if (d.detail.length < 10) { $('#rp-detail').focus(); return toast('Mô tả ngắn vì sao bản này xâm phạm quyền.'); }
+      if (!$('#rp-true').checked) return toast('Hãy tích ô cam đoan thông tin là đúng.');
+      if (CM.backend === 'cloud') {
+        $('#rp-send').disabled = true; $('#rp-send').textContent = 'Đang gửi…';
+        try { await CL.report(d); closeModal(); toast('Đã nhận yêu cầu. TRÒN phản hồi trong 24 giờ qua liên hệ bạn để lại.', 5000); if (CM.isAdmin) cloudRefresh(); }
+        catch (e) { $('#rp-send').disabled = false; $('#rp-send').textContent = 'Gửi yêu cầu'; toast(/quá nhiều/.test((e && e.message) || '') ? e.message : 'Chưa gửi được, thử lại sau ít phút.'); }
+        return;
+      }
+      // no server behind this page (Claude viewer): hand over a ready-made message
+      const mail = String((window.TRON_CONFIG || {}).contactEmail || ''), okMail = /^[^\s@<>"']+@[^\s@<>"']+\.[a-z]{2,}$/i.test(mail);
+      const body = `Yêu cầu gỡ bài trên TRÒN\nBài: ${d.title} (mã ${d.songId})\nNgười gửi: ${d.name} (${ROLE[d.role]})\nLiên hệ: ${d.contact}\nNội dung: ${d.detail}`;
+      modal(`<h3>Gửi yêu cầu cho TRÒN</h3><p class="muted small">Trang này chưa nối máy chủ nhận yêu cầu. ${okMail ? `Chép nội dung dưới đây và gửi tới <b>${esc(mail)}</b>.` : 'Chép nội dung dưới đây và gửi cho người quản lý TRÒN.'}</p><textarea readonly id="rp-body">${esc(body)}</textarea>
+        <div class="row wrap" style="justify-content:flex-end;margin-top:10px"><button class="btn" data-close>Đóng</button>${okMail ? `<a class="btn" href="mailto:${mail}?subject=${encodeURIComponent('Yêu cầu gỡ bài trên TRÒN')}">Mở email</a>` : ''}<button class="btn primary" id="rp-copy">Chép nội dung</button></div>`);
+      $('#rp-copy').onclick = async () => { try { await navigator.clipboard.writeText(body); toast('Đã chép nội dung.'); } catch (e) { $('#rp-body').select(); } };
+    };
+  }
+  function openHide(song) {
+    modal(`<h3>Gỡ “${esc(song.title)}” khỏi Kho bài?</h3><p class="muted small">Bài bị ẩn với mọi người, ở cả Kho TRÒN lẫn Kho mở. Bạn hiện lại được trong Duyệt › Bài đã gỡ.</p>
+      <label class="wide">Lý do<input class="input" id="hd-reason" maxlength="300" placeholder="Ví dụ: tác giả yêu cầu gỡ ngày ${new Date().toLocaleDateString('vi-VN')}"></label>
+      <div class="row wrap" style="justify-content:flex-end;margin-top:12px"><button class="btn" data-close>Huỷ</button><button class="btn primary" id="hd-ok">Gỡ bài</button></div>`);
+    $('#hd-ok').onclick = async () => { $('#hd-ok').disabled = true; try { await hideSong(song.id, $('#hd-reason').value.trim()); closeModal(); toast(`Đã gỡ “${song.title}” khỏi Kho.`); go('library'); } catch (e) { $('#hd-ok').disabled = false; toast('Chưa gỡ được, thử lại sau ít phút.'); } };
+  }
+  async function hideSong(id, reason, reportId) {
+    if (CM.backend === 'cloud') { await CL.hide(id, reason, reportId); await cloudRefresh(); return; }
+    await CM.db.doc('hidden/' + id).set({ reason: reason || '', at: new Date().toISOString(), by: CM.me || null });
+    CM.hidden.set(id, { reason: reason || '', at: new Date().toISOString() }); mergeLib();
+  }
+  async function unhideSong(id) {
+    if (CM.backend === 'cloud') { await CL.unhide(id); await cloudRefresh(); return; }
+    await CM.db.doc('hidden/' + id).delete(); CM.hidden.delete(id); mergeLib();
+  }
+  function renderReportList() {
+    const box = $('#rv-list'); if (!box) return;
+    if (!CM.reports.length) { box.innerHTML = '<p class="muted" style="margin:18px 0 4px">Chưa có yêu cầu gỡ bài nào.</p>'; return; }
+    box.innerHTML = CM.reports.map(r => `<div class="rv-item rp-item" data-rpid="${esc(r.id)}"><div class="rv-h"><div><b>${esc(r.song_title || titleOf(r.song_id))}</b> <span class="muted small">${esc(r.song_id)}</span>
+      <div class="small muted">${esc(ROLE[r.role] || r.role)} · ${esc(r.name)} · ${esc(r.contact)} · ${esc(fmtAt(r.created_at))}${CM.hidden.has(r.song_id) ? ' · <b>đang ẩn</b>' : ''}</div><p class="rp-detail">${esc(r.detail)}</p></div>
+      <div class="row"><button class="btn sm" data-rp="open">Mở bài</button><button class="btn sm" data-rp="no">Bác bỏ</button><button class="btn sm primary" data-rp="hide">${CM.hidden.has(r.song_id) ? 'Đã ẩn, đóng yêu cầu' : 'Ẩn bài'}</button></div></div></div>`).join('');
+  }
+  function renderHiddenList() {
+    const box = $('#rv-list'); if (!box) return;
+    if (!CM.hidden.size) { box.innerHTML = '<p class="muted" style="margin:18px 0 4px">Chưa gỡ bài nào.</p>'; return; }
+    box.innerHTML = [...CM.hidden.entries()].map(([id, h]) => `<div class="hd-item"><div><b>${esc(titleOf(id))}</b> <span class="muted small">${esc(id)}</span><div class="small muted">${esc(h.reason || 'Không ghi lý do')}${h.at ? ' · ' + esc(fmtAt(h.at)) : ''}</div></div><button class="btn sm" data-hd="${esc(id)}">Hiện lại</button></div>`).join('');
+  }
+  document.addEventListener('click', async e => {
+    if (e.target.id === 'ft-report') return openReport(S.song);
+    const t = e.target.closest('#rv-tabs [data-rt]'); if (t) { rvTab = t.dataset.rt; return renderReviewList(); }
+    const hd = e.target.closest('[data-hd]');
+    if (hd) { hd.disabled = true; try { await unhideSong(hd.dataset.hd); toast('Đã hiện lại bài.'); renderReviewList(); } catch (err) { hd.disabled = false; toast('Chưa lưu được, thử lại sau ít phút.'); } return; }
+    const rb = e.target.closest('[data-rp]'); if (!rb) return;
+    const r = CM.reports.find(x => x.id === rb.closest('.rp-item').dataset.rpid); if (!r) return;
+    if (rb.dataset.rp === 'open') { closeModal(); const own = LIB.find(s => s.id === r.song_id); if (own) return openSong(JSON.parse(JSON.stringify(own))); return openKho(r.song_id); }
+    rb.disabled = true;
+    try {
+      if (rb.dataset.rp === 'hide') { if (!CM.hidden.has(r.song_id)) await CL.hide(r.song_id, `Yêu cầu gỡ của ${r.name}`, r.id); await CL.setReport(r.id, 'hidden'); toast('Đã ẩn bài và đóng yêu cầu. Nhớ phản hồi người gửi.'); }
+      else { await CL.setReport(r.id, 'rejected'); toast('Đã bác bỏ yêu cầu. Nhớ phản hồi người gửi lý do.'); }
+      await cloudRefresh();
+    } catch (err) { rb.disabled = false; toast('Chưa lưu được, thử lại sau ít phút.'); }
+  });
   document.addEventListener('click', async e => {
     if (e.target.id === 'lib-contrib') return openContrib(null, 'new');
     if (e.target.id === 'lib-review') return openReview();
@@ -1681,7 +1826,7 @@
         await cloudRefresh(); return;
       }
       if (b.dataset.rv === 'ok') {
-        const song = { title: c.title, artist: c.artist || '', cat: c.cat || 'Khác', key: c.key || '', bpm: +c.bpm || 90, time: c.time || '4/4', capo: +c.capo || 0, text: c.text, yt: c.yt || '', license: c.license || '', by: c.by || null, at: c.at, approvedBy: CM.me || null, approvedAt: new Date().toISOString(), from: c.id };
+        const song = { title: c.title, artist: c.artist || '', cat: c.cat || 'Khác', key: c.key || '', bpm: +c.bpm || 90, time: c.time || '4/4', capo: +c.capo || 0, text: c.text, yt: c.yt || '', license: c.license || '', rights: c.rights || '', by: c.by || null, at: c.at, approvedBy: CM.me || null, approvedAt: new Date().toISOString(), from: c.id };
         await CM.db.doc('songs/' + c.songId).set(song);
         await CM.db.doc('contrib/' + c.id).update({ status: 'approved', reviewedBy: CM.me || null, reviewedAt: new Date().toISOString() });
         toast(`Đã duyệt “${c.title}”.`);

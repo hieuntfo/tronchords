@@ -1,0 +1,96 @@
+# Khai quyền khi đóng góp, báo vi phạm, gỡ bài (trang Claude và tron.vn giả lập)
+import asyncio, re
+from playwright.async_api import async_playwright
+URL = 'http://localhost:8765/index.html'
+MOCKDB = open('/home/claude/tron/test/mockdb.js').read()
+MOCKSB = open('/home/claude/tron/test/mocksb.js').read()
+def cfg(ugc=True): return "Object.defineProperty(window,'TRON_CONFIG',{get(){return {supabaseUrl:'https://mock.supabase.co',supabaseKey:'sb_publishable_x',googleClientId:'',ugcLyrics:%s}},set(){}});" % ('true' if ugc else 'false')
+ERR = []
+def ok(name, cond): print(('OK  ' if cond else 'FAIL'), name); (None if cond else ERR.append(name))
+async def pagedb(b, role='owner'):
+    pg = await b.new_page(viewport={'width':1366,'height':900}); pg.on('pageerror', lambda e: ERR.append(str(e)))
+    await pg.add_init_script(f"window.__ROLE='{role}';" + MOCKDB); await pg.goto(URL); await pg.wait_for_timeout(700); return pg
+async def cloud(b, admin=False, ugc=True):
+    pg = await b.new_page(viewport={'width':1366,'height':900}); pg.on('pageerror', lambda e: ERR.append(str(e)))
+    await pg.add_init_script(cfg(ugc) + ("window.__ADMIN=true;" if admin else ""))
+    await pg.route(re.compile(r'https://cdn\.jsdelivr\.net/npm/@supabase/.*'), lambda r: r.fulfill(status=200, body=MOCKSB, headers={'content-type':'text/javascript'}))
+    await pg.route(re.compile(r'https://mock\.supabase\.co/auth/v1/settings'), lambda r: r.fulfill(status=200, body='{"external":{"google":true,"facebook":true}}', headers={'content-type':'application/json','access-control-allow-origin':'*'}))
+    await pg.goto(URL); await pg.wait_for_timeout(700); return pg
+async def main():
+    async with async_playwright() as p:
+        b = await p.chromium.launch(executable_path='/usr/bin/google-chrome')
+        # 1. page db: declare rights, review badge, approve, meta tag, footer
+        pg = await pagedb(b)
+        await pg.evaluate("TRON.go('library')"); await pg.click('#lib-contrib'); await pg.wait_for_timeout(200)
+        await pg.fill('#cb-title', 'Bài có lời'); await pg.fill('#cb-text', 'C        G\nMột hai ba bốn\nAm       F\nNăm sáu bảy tám'); await pg.wait_for_timeout(400)
+        opts = await pg.eval_on_selector_all('#cb-rk option', 'e=>e.map(x=>x.value)')
+        ok('rights options include ugc', opts == ['', 'chords', 'own', 'permit', 'folk', 'ugc'])
+        await pg.check('#cb-rights'); await pg.click('#cb-send'); await pg.wait_for_timeout(200)
+        ok('blocked until a right is chosen', 'Chọn loại quyền' in await pg.inner_text('#toast'))
+        await pg.select_option('#cb-rk', 'chords'); await pg.wait_for_timeout(100)
+        ok('warns lyrics vs chords-only', 'đang có lời' in await pg.inner_text('#cb-rk-hint'))
+        await pg.click('#cb-send'); await pg.wait_for_timeout(200)
+        ok('blocks chords-only with lyrics', 'Bản soạn có lời' in await pg.inner_text('#toast'))
+        await pg.select_option('#cb-rk', 'folk'); await pg.click('#cb-send'); await pg.wait_for_timeout(200)
+        ok('folk needs origin', 'xuất xứ' in await pg.inner_text('#toast'))
+        await pg.select_option('#cb-rk', 'ugc'); await pg.click('#cb-send'); await pg.wait_for_timeout(500)
+        stored = await pg.evaluate("[...__STORE.entries()].filter(([k])=>k.startsWith('contrib/')).map(([k,v])=>v.rights)")
+        ok('contribution stores rights', stored == ['ugc'])
+        await pg.click('#lib-review'); await pg.wait_for_timeout(300)
+        ok('review shows badge', 'Đăng để tập đàn' in await pg.inner_text('#rv-list'))
+        ok('report tab hidden without server', await pg.is_hidden('#rv-tabs [data-rt=r]'))
+        await pg.click('[data-rv=ok]'); await pg.wait_for_timeout(500); await pg.keyboard.press('Escape')
+        await pg.fill('#lib-q', 'Bài có lời'); await pg.wait_for_timeout(300); await pg.click('#lib-list .song-card'); await pg.wait_for_timeout(400)
+        ok('meta shows declaration', 'Đăng để tập đàn' in await pg.inner_text('#s-meta'))
+        ok('footer has report link', await pg.is_visible('#ft-report'))
+        await pg.screenshot(path='shots/rt-song.png')
+        # 2. report without server -> ready-made message
+        await pg.click('#ft-report'); await pg.fill('#rp-name', 'Nguyễn Văn A'); await pg.fill('#rp-contact', 'a@example.com'); await pg.fill('#rp-detail', 'Tôi là tác giả, chưa cho phép đăng lời.'); await pg.check('#rp-true')
+        await pg.screenshot(path='shots/rt-report.png'); await pg.click('#rp-send'); await pg.wait_for_timeout(200)
+        ok('fallback message', 'Yêu cầu gỡ bài trên TRÒN' in await pg.input_value('#rp-body'))
+        await pg.keyboard.press('Escape')
+        # 3. owner hides, it leaves the library, then comes back
+        await pg.click('#s-export'); ok('hide in menu for owner', await pg.is_visible('#export-menu [data-x=hide]'))
+        await pg.click('#export-menu [data-x=hide]'); await pg.fill('#hd-reason', 'Thử gỡ'); await pg.click('#hd-ok'); await pg.wait_for_timeout(500)
+        ok('hidden from library', 'Bài có lời' not in await pg.evaluate("TRON.LIB().map?TRON.LIB().map(s=>s.title).join('|'):''") if False else 'Bài có lời' not in await pg.inner_text('#lib-list'))
+        await pg.click('#lib-review'); await pg.click('#rv-tabs [data-rt=h]'); await pg.wait_for_timeout(200)
+        ok('listed in hidden tab', 'Thử gỡ' in await pg.inner_text('#rv-list'))
+        await pg.click('[data-hd]'); await pg.wait_for_timeout(400); await pg.keyboard.press('Escape'); await pg.wait_for_timeout(200)
+        ok('back after unhide', 'Bài có lời' in await pg.inner_text('#lib-list'))
+        # 4. a Kho mở song hidden by id
+        await pg.fill('#lib-q', ''); await pg.click('#lib-mode [data-lm=mo]'); await pg.wait_for_timeout(1200)
+        n0 = await pg.inner_text('.km-count')
+        await pg.evaluate("window.claude.use('db').then(db=>db.doc('hidden/mo-isophonics-99').set({reason:'thử'}))"); await pg.wait_for_timeout(400)
+        n1 = await pg.inner_text('.km-count'); ok(f'kho count drops {n0} -> {n1}', n0 != n1)
+        await pg.close()
+        # 5. viewer of the shared link: no hide item
+        pg = await pagedb(b, 'viewer'); await pg.evaluate("TRON.go('library')"); await pg.click('#lib-list .song-card'); await pg.wait_for_timeout(300)
+        await pg.click('#s-export'); ok('no hide item for viewer', await pg.is_hidden('#export-menu [data-x=hide]')); await pg.close()
+        # 6. tron.vn: anyone reports, admin hides from the queue
+        pg = await cloud(b); await pg.evaluate("TRON.go('library')"); await pg.click('#lib-list .song-card'); await pg.wait_for_timeout(300)
+        sid = await pg.evaluate("TRON.S.song.id"); title = await pg.evaluate("TRON.S.song.title")
+        await pg.click('#ft-report'); await pg.select_option('#rp-role', 'agent'); await pg.fill('#rp-name', 'Công ty X'); await pg.fill('#rp-contact', '0900000000'); await pg.fill('#rp-detail', 'Chúng tôi giữ quyền bài này.'); await pg.check('#rp-true'); await pg.click('#rp-send'); await pg.wait_for_timeout(300)
+        rows = await pg.evaluate("JSON.stringify(__SB.tron_reports)"); ok('anonymous report stored', sid in rows and 'Đã nhận yêu cầu' in await pg.inner_text('#toast'))
+        await pg.close()
+        pg = await cloud(b, admin=True); await pg.evaluate(f"__SB.tron_reports.push(...{rows})")
+        await pg.evaluate("TRON.go('library')"); await pg.click('#lg-in'); await pg.wait_for_timeout(200); await pg.click('#lg-fb'); await pg.wait_for_timeout(700)
+        ok('admin button counts report', await pg.inner_text('#lib-review') == 'Duyệt (1)')
+        await pg.click('#lib-review'); await pg.wait_for_timeout(300)
+        ok('opens on reports tab', 'Công ty X' in await pg.inner_text('#rv-list'))
+        await pg.screenshot(path='shots/rt-queue.png')
+        await pg.click('[data-rp=hide]'); await pg.wait_for_timeout(500)
+        hidden = await pg.evaluate("__SB.tron_hidden.map(h=>h.song_id)"); st = await pg.evaluate("__SB.tron_reports.map(r=>r.status)")
+        ok('song hidden + report closed', hidden == [sid] and st == ['hidden'])
+        await pg.keyboard.press('Escape'); await pg.wait_for_timeout(200)
+        ok('gone from library', title not in await pg.inner_text('#lib-list'))
+        await pg.close()
+        # 7. ugcLyrics off: no ugc option, hint shown
+        pg = await cloud(b, ugc=False); await pg.evaluate("TRON.go('library')"); await pg.click('#lib-contrib'); await pg.fill('#cb-text', '[C]Một hai [G]ba bốn'); await pg.wait_for_timeout(400)
+        opts = await pg.eval_on_selector_all('#cb-rk option', 'e=>e.map(x=>x.value)'); ok('ugc off removes option', 'ugc' not in opts)
+        ok('ugc off hint', 'chỉ nhận dòng hợp âm' in await pg.inner_text('#cb-rk-hint'))
+        await pg.close()
+        # 8. chords-only text picks "chords" by itself
+        pg = await pagedb(b); await pg.evaluate("TRON.go('library')"); await pg.click('#lib-contrib'); await pg.fill('#cb-text', '[C] . . . [G] . . . [Am] . . . [F] . . .'); await pg.wait_for_timeout(400)
+        ok('chords-only auto', await pg.input_value('#cb-rk') == 'chords'); await pg.close()
+        print('ERRORS', ERR); await b.close()
+asyncio.run(main())

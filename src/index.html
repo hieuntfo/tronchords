@@ -134,6 +134,8 @@
           <button data-x="attach">Gắn file nhạc</button>
           <button data-x="suggest">Đề xuất sửa bản soạn</button>
           <button data-x="contribute">Gửi bài này lên Kho</button>
+          <button data-x="report">Báo vi phạm bản quyền</button>
+          <button data-x="hide" hidden>Gỡ bài khỏi Kho</button>
           <hr>
           <button data-x="copy">Chép bản ChordPro</button><button data-x="txt">Tải file .txt</button><button data-x="print">In / lưu PDF</button>
         </div></div>
@@ -155,6 +157,7 @@
       <div class="staff-panel" id="staff-panel" hidden></div>
       <div class="sheet" id="sheet"></div>
       <div class="grid" id="grid" hidden></div>
+      <p class="s-foot" id="s-foot" hidden></p>
     </div>
 
     <aside class="panel" id="panel" aria-label="Bảng chỉnh">
@@ -257,6 +260,7 @@
       <a href="#g-choi">Chơi theo</a>
       <a href="#g-loi">Lời bài hát</a>
       <a href="#g-luu">Lưu, xuất, Kho bài</a>
+      <a href="#g-banquyen">Bản quyền và gỡ bài</a>
       <a href="#g-congcu">Lên dây, máy nhịp, nhạc lý</a>
       <a href="#g-phim">Phím tắt</a>
       <a href="#g-hoi">Câu hỏi thường gặp</a>
@@ -335,6 +339,16 @@
         <li><b>Đóng góp:</b> ở Kho bài bấm <b>＋ Đóng góp bài</b>; trong trang bài hát bấm ⋯ › <b>Đề xuất sửa bản soạn</b> (bài trong kho) hoặc <b>Gửi bài này lên Kho</b> (bài bạn soạn hay máy soạn). Khung soạn có xem trước và báo hợp âm nào TRÒN chưa hiểu. Người quản lý kho bấm <b>Duyệt đóng góp</b> để xem bản cũ và bản mới cạnh nhau rồi duyệt; bài duyệt xong hiện ngay cho mọi người.</li>
         <li>Người chỉ có link xem chưa ghi thẳng vào kho chung được: bản đóng góp nằm ở Bài của tôi (nhãn Chờ gửi), kèm một dòng chép sẵn để gửi cho người quản lý dán vào bảng.</li>
         <li>Trên tron.vn, Kho bài đọc bảng trực tiếp (Google cập nhật bản xuất bản chậm vài phút) và giữ bản đã tải để dùng khi mất mạng. Trong khung xem của Claude, Kho bài dùng bản chụp nhúng sẵn.</li>
+      </ul>
+
+      <h3 id="g-banquyen">Bản quyền, đóng góp và gỡ bài</h3>
+      <ul>
+        <li><b>Hợp âm do cộng đồng soạn, lời thuộc tác giả.</b> TRÒN lưu và hiển thị bản soạn người dùng gửi lên. Lời và giai điệu thuộc quyền của tác giả và đơn vị được tác giả ủy quyền.</li>
+        <li><b>Khi gửi bài, người đóng góp khai rõ lời trong bản soạn thuộc loại nào:</b> chỉ có hợp âm; tác giả tự đăng; được tác giả hoặc đơn vị giữ quyền đồng ý; dân ca hoặc bài của tác giả đã mất từ <span class="pd-year">1975</span> trở về trước (quyền tài sản hết hạn vào cuối năm thứ 50 sau năm tác giả mất); hoặc bài có bản quyền đăng để mọi người tập đàn. Người gửi chịu trách nhiệm về điều đã khai. Loại quyền hiện ngay trên trang bài.</li>
+        <li><b>Dân ca:</b> ghi rõ xuất xứ ở ô Tác giả, ví dụ <i>Dân ca quan họ Bắc Ninh</i>, và giữ đúng lời gốc.</li>
+        <li><b>Chủ sở hữu quyền muốn gỡ bài:</b> mở bài, bấm <b>Báo vi phạm bản quyền</b> ở cuối bản soạn hoặc trong nút ⋯. Không cần tài khoản. TRÒN phản hồi trong 24 giờ. Bài bị gỡ được ẩn khỏi Kho bài cho mọi người và có thể hiện lại khi tranh chấp đã giải quyết.</li>
+        <li><b>Kho mở quốc tế</b> chỉ có hợp âm, dùng theo giấy phép CC BY 4.0, có ghi công nguồn ở cuối Kho mở.</li>
+        <li>Bản bạn tự lưu hoặc dán bằng nút <b>Dán bản có lời</b> chỉ nằm trên máy bạn, không đăng công khai.</li>
       </ul>
 
       <h3 id="g-congcu">Lên dây, máy nhịp, nhạc lý</h3>
