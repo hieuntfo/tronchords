@@ -4,7 +4,6 @@
 (function (root) {
   'use strict';
   const DB_CSV = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQtfW8COzcLKF4WI1vgj4NLMTcJEM8n9vCH8VpiipBsXmFbm3FkfMfxpruONfofJWpp1P492TmVZt2Q/pub?output=csv';
-  const DB_SHEET = 'https://docs.google.com/spreadsheets/d/1Hir-IhTmk8mROn-gBYMIAsR4p8LiUor00RzLangpuUU/edit';
 
   // RFC 4180 CSV (quoted fields may hold commas, quotes and newlines). Tab-separated text works too.
   function parseCSV(text) {
@@ -124,6 +123,6 @@
     return out;
   }
 
-  const api = { DB_CSV, DB_SHEET, parseCSV, mapHeader, chordsOverToChordPro, isChordLine, rowsToSongs, slug };
+  const api = { DB_CSV, parseCSV, mapHeader, chordsOverToChordPro, isChordLine, rowsToSongs, slug };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TronDB = api;
 })(typeof self !== 'undefined' ? self : this);
