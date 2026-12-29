@@ -11,6 +11,7 @@ async def main():
         b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--autoplay-policy=no-user-gesture-required'])
         pg = await b.new_page(viewport={'width': 1366, 'height': 900}); errs = []
         pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('console', lambda m: m.type == 'error' and errs.append(m.text))
+        if len(sys.argv) > 2 and sys.argv[2] == 'nowhisper': await pg.route('**/*.onnx', lambda r: r.abort())
         await pg.goto(URL); await pg.wait_for_timeout(500)
         await pg.click('#drop-ly summary'); await pg.fill('#ly-home', LYR)
         await pg.screenshot(path='shots/as-home.png')
