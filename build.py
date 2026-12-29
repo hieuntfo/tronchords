@@ -15,7 +15,7 @@ pathlib.Path('public').mkdir(exist_ok=True)
 # the lyric-sync worker: voice detector, Whisper runner, window aligner, word placement
 worker = "\n".join((src/f).read_text() for f in ['voice.js', 'whisper.js', 'wsync.js', 'lyricsync.js', 'syncworker.js'])
 (pathlib.Path('public')/'sync-worker.js').write_text(worker)
-need = ['models/voice.json', 'models/whisper-tiny/encoder_model_quantized.onnx', 'models/whisper-tiny/decoder_model_merged_quantized.onnx', 'models/whisper-tiny/tokenizer.json', 'models/whisper-tiny/generation_config.json', 'vendor/ort/ort.wasm.min.js', 'vendor/ort/ort-wasm-simd-threaded.mjs', 'vendor/ort/ort-wasm-simd-threaded.wasm']
+need = ['models/voice.json', 'models/whisper-tiny/encoder_model_quantized.onnx', 'models/whisper-tiny/decoder_model_merged_quantized.onnx', 'models/whisper-tiny/tokenizer.json', 'models/whisper-tiny/generation_config.json', 'vendor/ort/ort.wasm.min.js', 'vendor/ort/ort-wasm-simd-threaded.js', 'vendor/ort/ort-wasm-simd-threaded.wasm']
 missing = [f for f in need if not (pathlib.Path('public')/f).exists()]
 print('sync worker', len(worker)//1024, 'KB', 'missing assets: ' + ', '.join(missing) if missing else 'assets ok')
 print('built', len(html)//1024, 'KB')

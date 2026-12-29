@@ -592,7 +592,7 @@
     TronVoice.load(voice);
     try {
       if (typeof ort === 'undefined') importScripts(base + 'vendor/ort/ort.wasm.min.js');
-      ort.env.wasm.wasmPaths = base + 'vendor/ort/'; ort.env.wasm.numThreads = 1; ort.env.wasm.proxy = false;
+      ort.env.wasm.wasmPaths = { mjs: base + 'vendor/ort/ort-wasm-simd-threaded.js', wasm: base + 'vendor/ort/ort-wasm-simd-threaded.wasm' }; ort.env.wasm.numThreads = 1; ort.env.wasm.proxy = false;
       const MB = 1048576, files = [['models/whisper-tiny/encoder_model_quantized.onnx', 10], ['models/whisper-tiny/decoder_model_merged_quantized.onnx', 30]];
       let doneMB = 0; const got = [];
       for (const [f, size] of files) {
