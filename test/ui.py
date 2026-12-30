@@ -58,8 +58,8 @@ async def main():
             await pg.click(f'#th-tabs [data-v={tab}]'); await pg.wait_for_timeout(200)
             await pg.screenshot(path=f'/home/claude/tron/shots/10-theory-{tab}.png', full_page=True)
         # tuner with fake mic
-        await pg.click('.tabs [data-go=tuner]'); await pg.click('#t-preset'); 
-        await pg.select_option('#t-preset', '11')
+        await pg.click('.tabs [data-go=tuner]'); await pg.click('#t-pick'); 
+        await pg.click('.tn-opt[data-i="11"]')
         await pg.click('#t-start'); await pg.wait_for_timeout(1500)
         print('tuner:', await pg.inner_text('#t-note'), await pg.inner_text('#t-freq'))
         await pg.screenshot(path='/home/claude/tron/shots/11-tuner.png')

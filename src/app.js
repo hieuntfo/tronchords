@@ -1951,19 +1951,27 @@
   const pName = (m, flat) => (flat ? TT.FLAT : TT.SHARP)[((m % 12) + 12) % 12];
   const noteName = (m, flat) => pName(m, flat) + (Math.floor(m / 12) - 1);
   const presetNotes = p => p.s.map(m => pName(m, p.flat)).join(' ');
-  {
-    const groups = [...new Set(PRESETS.map(p => p.g))];
-    $('#t-preset').innerHTML = groups.map(g => `<optgroup label="${esc(g)}">${PRESETS.map((p, i) => p.g !== g ? '' : `<option value="${i}">${esc(p.inst)} · ${esc(p.n)}${p.s.length ? ' (' + esc(presetNotes(p)) + ')' : ''}</option>`).join('')}</optgroup>`).join('');
+  // instrument menu, drawn by the app: the system dropdown painted light text on a light list inside this dark card
+  $('#t-menu').innerHTML = [...new Set(PRESETS.map(p => p.g))].map(g => `<div class="tn-group"><h3>${esc(g)}</h3><div>${PRESETS.map((p, i) => p.g !== g ? '' : `<button type="button" class="tn-opt" data-i="${i}" aria-pressed="false"><b>${esc(g === 'Guitar' || g === 'Ukulele' ? p.n : p.inst)}</b><small>${p.s.length ? esc(presetNotes(p)) : 'Gảy nốt bất kỳ'}</small></button>`).join('')}</div></div>`).join('');
+  function tunerMenu(open, focus) {
+    const m = $('#t-menu'), b = $('#t-pick');
+    m.hidden = !open; b.setAttribute('aria-expanded', open);
+    if (open) { m.style.top = (b.offsetTop + b.offsetHeight + 8) + 'px'; m.querySelector('[aria-pressed=true]').focus(); }
+    else if (focus) b.focus();
   }
+  $('#t-pick').addEventListener('click', () => tunerMenu($('#t-menu').hidden));
+  $('#t-menu').addEventListener('click', e => { const b = e.target.closest('.tn-opt'); if (!b) return; setPreset(+b.dataset.i); tunerMenu(false, true); });
+  document.addEventListener('click', e => { if (!$('#t-menu').hidden && !e.target.closest('#t-menu,#t-pick')) tunerMenu(false); });
+  $('#tn').addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#t-menu').hidden) { e.stopPropagation(); tunerMenu(false, true); } });
   function setPreset(i) {
     T.preset = i; T.target = null; T.done.clear(); T.trace = []; T.cand = null;
     const p = PRESETS[i];
+    $$('#t-menu .tn-opt').forEach(b => b.setAttribute('aria-pressed', +b.dataset.i === i));
     $('#t-inst').textContent = p.inst; $('#t-kind').textContent = p.n + (p.s.length ? ' · ' + presetNotes(p) : ' · gảy nốt bất kỳ');
     $('#t-auto').closest('.tn-auto').hidden = !p.s.length;
     $('#t-tip').textContent = p.s.length ? 'Tự động: TRÒN tự biết bạn đang gảy dây nào. Tắt Tự động rồi chạm một trục để khóa vào dây đó. Kim lệch trái là dây đang thấp, vặn căng lên; lệch phải là cao, nới ra. Dây chuẩn khi kim nằm giữa vạch và chuyển xanh.' : 'Gảy nốt bất kỳ, TRÒN báo tên nốt và độ lệch. Kim lệch trái là thấp, lệch phải là cao; chuyển xanh là chuẩn.';
     drawHead(); drawDone(); resetMeter();
   }
-  $('#t-preset').addEventListener('change', e => setPreset(+e.target.value));
   $('#t-auto').addEventListener('change', e => { T.auto = e.target.checked; if (T.auto) T.target = null; drawHead(); });
 
   // the head of the instrument: pegs on both sides, strings to the nut; low strings sit nearest the nut on the left

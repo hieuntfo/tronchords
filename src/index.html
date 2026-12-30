@@ -215,10 +215,10 @@
 <section id="v-tuner" class="view">
   <div class="tn" id="tn">
     <div class="tn-top">
-      <label class="tn-pick"><span class="tn-pick-l" id="t-inst">Guitar 6 dây</span><span class="tn-pick-s" id="t-kind">Chuẩn · E A D G B E</span>
-        <select id="t-preset" aria-label="Nhạc cụ và kiểu lên dây"></select></label>
+      <button type="button" class="tn-pick" id="t-pick" aria-haspopup="true" aria-expanded="false" aria-controls="t-menu" title="Đổi nhạc cụ, kiểu lên dây"><span class="tn-pick-l" id="t-inst">Guitar 6 dây</span><span class="tn-pick-s" id="t-kind">Chuẩn · E A D G B E</span></button>
       <label class="tn-auto" title="Tự nhận dây đang gảy"><span>TỰ ĐỘNG</span><input type="checkbox" id="t-auto" checked role="switch"><i aria-hidden="true"></i></label>
     </div>
+    <div class="tn-menu" id="t-menu" role="group" aria-label="Nhạc cụ và kiểu lên dây" hidden></div>
     <div class="tn-meter" id="t-meter">
       <canvas id="t-trace" aria-hidden="true"></canvas>
       <span class="tn-flat" aria-hidden="true">♭</span><span class="tn-sharp" aria-hidden="true">♯</span>
