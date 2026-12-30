@@ -7,7 +7,7 @@ synth = "(function(){var module={exports:{}};\n" + synth + "\nwindow.TronSynth=m
 import json
 snap = json.loads(pathlib.Path('data/db-snapshot.json').read_text())
 snapjs = 'window.TRON_DB_SNAPSHOT=' + json.dumps({'at': snap.get('at'), 'values': snap['values']}, ensure_ascii=False) + ';'
-js = "\n".join([(src/'engine.js').read_text(), (src/'theory.js').read_text(), (src/'lyrics.js').read_text(), (src/'songs.js').read_text(), (src/'db.js').read_text(), snapjs, (src/'config.js').read_text(), (src/'cloud.js').read_text(), synth, (src/'app.js').read_text()])
+js = "\n".join([(src/'engine.js').read_text(), (src/'theory.js').read_text(), (src/'lyrics.js').read_text(), (src/'lyricsync.js').read_text(), (src/'songs.js').read_text(), (src/'db.js').read_text(), snapjs, (src/'config.js').read_text(), (src/'cloud.js').read_text(), synth, (src/'app.js').read_text()])
 js = js.replace('</script>', '<\\/script>')
 html = html.replace('/*STYLE*/', css).replace('/*SCRIPTS*/', js)
 pathlib.Path('public').mkdir(exist_ok=True)

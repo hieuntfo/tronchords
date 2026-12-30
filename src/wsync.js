@@ -25,7 +25,7 @@
     }
     // align words [a, b) in the window starting at t0; returns per-word {s, e, score} and the raw matrix
     async function alignIn(t0, a, b) {
-      const toks = [], wOf = []; for (let i = a; i < b; i++) for (const q of tk[i]) { toks.push(q); wOf.push(i); }
+      const toks = [], wOf = []; for (let i = a; i < b; i++) for (const q of S.tk[i]) { toks.push(q); wOf.push(i); }
       if (!toks.length) return null;
       const frames = Math.max(2, Math.min(1500, Math.round((dur - t0) * FR)));
       const al = await wm.alignTokens(await enc(t0), toks, { lang, frames });
@@ -38,7 +38,21 @@
       for (const i in r) { r[i].score /= r[i].n; r[i].lp /= r[i].n; }
       return { r, al, toks, wOf };
     }
-    return { dur, grid, enc, alignIn, tk, setLang: l => { lang = l; } };
+    // free transcription of one window: [{s, e, text}] in song seconds (what Whisper hears, lyrics unseen)
+    async function hear(t0) {
+      const r = await wm.transcribe(await enc(t0), { lang, maxLen: 140, loopGuard: true }), TS0 = wm.ids.TS0, out = [];
+      let cur = null;
+      for (const k of r.tokens) {
+        if (k >= TS0) { const t = t0 + (k - TS0) / FR; if (!cur) cur = { s: t, toks: [] }; else { const text = wm.tok.decode(cur.toks).trim(); if (text) out.push({ s: cur.s, e: t, text }); cur = null; } }
+        else if (cur) cur.toks.push(k);
+      }
+      // the same phrase over and over in one window is the model stuck, not the singer: keep two at most
+      return out.filter((x, i) => !(i >= 2 && x.text === out[i - 1].text && x.text === out[i - 2].text));
+    }
+    const S = { dur, grid, enc, alignIn, hear, tk, setLang: l => { lang = l; }, forget: t0 => { if (!grid.includes(t0)) cache.delete(t0); } };
+    // the same windows (already encoded) for another word list
+    S.retarget = ws => { S.tk = ws.map(w => wm.tok.encode(' ' + w.text)); return S; };
+    return S;
   }
   async function pass1(S, pv, fps, words, opt = {}) {
     const nW = words.length, out = new Array(nW).fill(null), totSyl = words.reduce((a, w) => a + w.syl, 0);
@@ -102,6 +116,19 @@
     }
     return { E, T, fps: fpsOut, has, wins };
   }
+  // listen: windows of 30 s that start just before the singing starts (a window that opens on music makes
+  // the small model invent words and squeeze its timestamps), each at least `hop` seconds after the last
+  async function listen(S, pv, fps, opt = {}) {
+    const hop = opt.hop || 20, starts = []; let t = 0;
+    while (t < S.dur - 3) { const v = nextVocal(pv, fps, t, 0.3); if (v == null) break; const t0 = Math.max(0, Math.min(S.dur - 5, v - 1)); starts.push(t0); t = t0 + hop; }
+    const segs = []; let n = 0;
+    for (const t0 of starts) {
+      try { segs.push(...await S.hear(t0)); } catch (e) { }
+      S.forget(t0); if (opt.onProgress) opt.onProgress(++n / starts.length);
+      if (n === 3 && opt.useful && opt.useful(segs) === 0) break; // the model cannot make out these words: stop
+    }
+    return segs.sort((a, b) => a.s - b.s);
+  }
   // first guess without Whisper: words spread over the sung time in proportion to their syllables
   function proportional(pv, fps, words) {
     const T = pv.length, cum = new Float64Array(T + 1); for (let t = 0; t < T; t++) cum[t + 1] = cum[t] + (pv[t] > 0.5 ? 1 : 0.05);
@@ -109,6 +136,6 @@
     for (const w of words) { const want = tot * acc / syl; while (t < T && cum[t + 1] < want) t++; out.push({ s: t / fps }); acc += w.syl; }
     return out;
   }
-  const api = { makeSession, pass1, evidence, proportional, nextVocal, vocalSec, HOPW };
+  const api = { makeSession, pass1, evidence, listen, proportional, nextVocal, vocalSec, HOPW };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TronWSync = api;
 })(typeof self !== 'undefined' ? self : this);

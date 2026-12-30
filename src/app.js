@@ -178,7 +178,7 @@
     window.scrollTo({ top: 0 });
     if (v === 'library') renderLibrary();
     if (v === 'theory' && !$('#th-body').innerHTML) renderTheory('chord');
-    if (v !== 'tuner') stopTuner();
+    if (v !== 'tuner') stopTuner(); else setTimeout(drawTrace, 40);
     hidePop();
   }
   document.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) { e.preventDefault(); go(b.dataset.go); } });
@@ -620,7 +620,7 @@
         ? `<div class="ln chips" data-li="${li}" data-t0="${ln.t0}" data-t1="${ln.t1}">${ln.chips.map(ci => chordSpan(s.timeline[ci].name, `data-ci="${ci}"`, s.timeline[ci].confidence)).join('')}</div>`
         : ln.cells
         ? `<div class="ln barrow" data-li="${li}" data-t0="${ln.t0}" data-t1="${ln.t1}">${ln.cells.map(c => `<div class="bcell" data-t0="${c.t0}" data-t1="${c.t1}">${c.cis.length ? c.cis.map(ci => chordSpan(s.timeline[ci].name, `data-ci="${ci}"`, s.timeline[ci].confidence)).join('') : `<span class="cont">${c.cont ? '–' : '·'}</span>`}</div>`).join('')}</div>`
-        : `<div class="ln" data-li="${li}" data-t0="${ln.t0}" data-t1="${ln.t1}">${ln.segs.map(sg => `<span class="sg">${sg.ci != null ? chordSpan(s.timeline[sg.ci].name, `data-ci="${sg.ci}"`, s.timeline[sg.ci].confidence) : '<span class="ch"></span>'}<span class="tx">${esc(sg.text) || ' '}</span></span>`).join('')}${ln.live ? '<span class="live-tag">đang hát</span>' : ''}${ln.ly != null && !ln.live ? `<button class="lt" data-lt="${ln.ly}" title="Chỉnh lúc câu này bắt đầu">${fmt(ln.t0)}</button>` : ''}</div>`).join('');
+        : `<div class="ln" data-li="${li}" data-t0="${ln.t0}" data-t1="${ln.t1}">${ln.segs.map(sg => `<span class="sg">${sg.ci != null ? chordSpan(s.timeline[sg.ci].name, `data-ci="${sg.ci}"`, s.timeline[sg.ci].confidence) : '<span class="ch"></span>'}<span class="tx">${sg.ws && sg.ws.length ? wordSpans(sg) : (esc(sg.text) || ' ')}</span></span>`).join('')}${ln.live ? '<span class="live-tag">đang hát</span>' : ''}${ln.ly != null && !ln.live ? `<button class="lt" data-lt="${ln.ly}" title="Chỉnh lúc câu này bắt đầu">${fmt(ln.t0)}</button>` : ''}</div>`).join('');
       if (syncing) {
         const L = s.lyrics, i = S.sync.i;
         html += `<div class="sync-wait">${L.slice(i).map((l, k) => `<p class="${k === 0 ? 'next' : ''}">${k === 0 ? `<span class="nx-tag">Câu tiếp · ${canHover ? 'bấm phím cách' : 'chạm Bắt đầu câu này'} khi bắt đầu hát</span>` : ''}${esc(l.text)}</p>`).join('')}</div>`;
@@ -669,7 +669,7 @@
     }
     el.innerHTML = html;
     el.style.setProperty('--fs', S.fs);
-    S.lines = $$('.ln', el);
+    S.lines = $$('.ln', el); S.kLine = null;
     S.occ = $$('.ch[data-ci], .ch[data-oi]', el);
     S.curLine = -1;
   }
@@ -727,8 +727,13 @@
           let bestW = free[0]; for (const w of free) if (Math.abs(w - m.pos) < Math.abs(bestW - m.pos)) bestW = w;
           m.pos = bestW; lastUsed = bestW;
         });
-        const segs = [];
-        marks.forEach((m, k) => { const end = k + 1 < marks.length ? Math.max(m.pos, marks[k + 1].pos) : len; segs.push({ ci: tl[m.ci].name === 'N' ? null : m.ci, text: text.slice(m.pos, end) }); });
+        const segs = [], wOK = wt && wpos.length === wt.length;
+        marks.forEach((m, k) => {
+          const end = k + 1 < marks.length ? Math.max(m.pos, marks[k + 1].pos) : len, sg = { ci: tl[m.ci].name === 'N' ? null : m.ci, text: text.slice(m.pos, end) };
+          // word timings for the karaoke highlight
+          if (wOK) sg.ws = wpos.map((p, j) => ({ off: p - m.pos, s: wt[j].s, e: wt[j].e })).filter(x => x.off >= 0 && x.off < end - m.pos);
+          segs.push(sg);
+        });
         out.push({ t0, t1, segs, ly: l.idx, live: lastLive });
         if (interlude) { chipRow(i + 1 < L.length ? 'Gian tấu' : 'Kết', t1, next); prevBreak = true; }
       });
@@ -974,6 +979,22 @@
     const line = nl ? 'Câu tới: ' + nl.text : '';
     if ($('#nb-line').textContent !== line) $('#nb-line').textContent = line;
   }
+  // text of a timed segment, one span per sung word (karaoke)
+  function wordSpans(sg) {
+    const t = sg.text, ws = sg.ws; let h = ws[0].off > 0 ? esc(t.slice(0, ws[0].off)) : '';
+    ws.forEach((w, j) => { const end = j + 1 < ws.length ? ws[j + 1].off : t.length; h += `<span class="w" data-s="${w.s.toFixed(2)}" data-e="${w.e.toFixed(2)}">${esc(t.slice(w.off, end))}</span>`; });
+    return h;
+  }
+  function karaoke(t, li) {
+    if (S.kLine != null && S.kLine !== li && S.lines[S.kLine]) $$('.w', S.lines[S.kLine]).forEach(w => { w.classList.remove('sung', 'sing'); w.style.removeProperty('--p'); });
+    S.kLine = li; const el = S.lines[li]; if (!el) return;
+    $$('.w', el).forEach(w => {
+      const a = +w.dataset.s, b = +w.dataset.e;
+      if (t >= b) { if (!w.classList.contains('sung')) { w.classList.add('sung'); w.classList.remove('sing'); w.style.removeProperty('--p'); } }
+      else if (t >= a) { w.classList.add('sing'); w.classList.remove('sung'); w.style.setProperty('--p', Math.round((t - a) / Math.max(0.05, b - a) * 100) + '%'); }
+      else if (w.classList.contains('sung') || w.classList.contains('sing')) { w.classList.remove('sung', 'sing'); w.style.removeProperty('--p'); }
+    });
+  }
   function highlightAt(t, force) {
     const s = S.song; if (!s || !s.timeline) return;
     let ci = -1; for (let i = 0; i < s.timeline.length; i++) if (t >= s.timeline[i].start && t < s.timeline[i].end) { ci = i; break; }
@@ -989,6 +1010,7 @@
       S.lines.forEach((l, i) => l.classList.toggle('cur', i === li)); S.curLine = li;
       if (S.scroll && li >= 0 && S.mode === 'sheet') scrollToEl(S.lines[li]);
     }
+    if (S.mode === 'sheet') karaoke(t, li);
     if (S.mode === 'sheet') $$('#sheet .bcell').forEach(c => c.classList.toggle('cur', t >= +c.dataset.t0 && t < +c.dataset.t1));
     if (S.mode === 'grid') {
       const bars = $$('#grid .gbar'); let cur = null;
@@ -1234,14 +1256,24 @@
         w.onmessage = e => { const m = e.data; if (m.type === 'progress') { if (S.song === song) asBar(m.p, m.label); } else if (m.type === 'done') resolve(m); else if (m.type === 'error') reject(new Error(m.message)); };
         w.onerror = e => reject(new Error(e.message || 'worker'));
         const Lc = new Float32Array(L), Rc = new Float32Array(R), Xc = new Float32Array(x16);
+        if (window.TRON_KEEP_AUDIO) window.TRON_LAST_X16 = new Float32Array(x16); // tests only
         w.postMessage({ type: 'run', L: Lc, R: Rc, x16: Xc, lines, base: assetBase() }, [Lc.buffer, Rc.buffer, Xc.buffer]);
       });
+      // a repeat the lyrics did not write out (e.g. the last chorus sung twice): write it out now
+      window.TRON_LAST_SYNC = res; // for diagnosis in tests
+      // the song sings lines in another order, or repeats some the lyrics wrote once: rewrite the lyrics as sung
+      let added = 0, moved = false;
+      if (res.idx && (res.idx.length !== song.lyrics.length || res.idx.some((j, k) => j !== k))) {
+        const src = song.lyrics, seen = new Set(); added = Math.max(0, res.idx.length - src.length); moved = true;
+        song.lyrics = res.idx.map((j, k) => { const l = src[j], o = { text: l.text }; if (k > 0 && (l.sec || res.idx[k - 1] !== j - 1)) o.sec = true; if (l.label && (k === 0 || res.idx[k - 1] !== j - 1 || l.sec)) o.label = l.label; if (seen.has(j)) o.rep = true; seen.add(j); return o; });
+      }
       const per = song.lyrics.map(() => []);
       res.words.forEach(x => { if (per[x.line]) per[x.line].push({ s: x.s, e: x.e }); });
       song.lyrics.forEach((l, i) => { const ws = per[i]; if (ws.length) { l.t = Math.max(0, ws[0].s - 0.05); l.w = ws; } });
-      song.lyricsAuto = { how: res.how, lang: res.lang, at: Date.now() };
+      song.lyricsAuto = { how: res.how, lang: res.lang, at: Date.now(), ...(moved ? { added, reordered: !!res.reordered, expansion: res.expansion } : {}) };
       if (S.song === song) { asBar(null); S.mode = 'sheet'; renderSong(); saveYtCache(); }
-      toast(res.how === 'whisper' ? 'Đã khớp lời: hợp âm nằm trên từng chữ. Chữ nào lệch, chạm mốc giờ cuối câu để chỉnh.' : 'Đã khớp lời gần đúng (chưa tải được bộ nghe lời). Câu nào lệch, chạm mốc giờ cuối câu để chỉnh.', 6000);
+      const rep = moved ? (added ? ` Ca sĩ hát lặp ${added} câu mà lời chỉ ghi một lần, TRÒN đã viết lời lại đúng thứ tự hát.` : ' Ca sĩ hát các câu theo thứ tự khác lời đã dán, TRÒN đã xếp lại lời đúng thứ tự hát.') : '';
+      toast((res.how === 'whisper' ? 'Đã khớp lời: hợp âm nằm trên từng chữ.' + rep + ' Chữ nào lệch, chạm mốc giờ cuối câu để chỉnh.' : 'Đã khớp lời gần đúng (chưa tải được bộ nghe lời).' + rep + ' Câu nào lệch, chạm mốc giờ cuối câu để chỉnh.'), 7000);
     } catch (err) {
       console.warn('auto sync', err); if (S.song === song) asBar(null);
       toast(location.protocol === 'file:' ? 'Mở TRÒN qua web (tron.vn) để tự khớp lời. Ở đây dùng Tự bấm theo nhạc nhé.' : 'Chưa tự khớp lời được lần này. Thử lại, hoặc dùng Tự bấm theo nhạc.', 5000);
@@ -1256,6 +1288,7 @@
     const w = m[1].toLowerCase().trim(); for (const [re, lab] of SEC) if (re.test(w)) return lab; return null;
   }
   function parseLyricsText(raw, old) {
+    if (window.TronLyricSync) raw = TronLyricSync.expandRepeats(raw); // "(x2)", "Lặp lại ĐK": write the repeat out
     const out = []; let brk = false, label = null;
     for (const line of String(raw).replace(/\r/g, '').split('\n')) {
       let t = line.trim();
@@ -1908,32 +1941,125 @@
   // TUNER
   // ======================================================================
   const PRESETS = [
-    { g: 'Guitar', n: 'Chuẩn (E A D G B E)', s: [40, 45, 50, 55, 59, 64] }, { g: 'Guitar', n: 'Drop D (D A D G B E)', s: [38, 45, 50, 55, 59, 64] },
-    { g: 'Guitar', n: 'Hạ nửa cung (Eb Ab Db Gb Bb Eb)', s: [39, 44, 49, 54, 58, 63] }, { g: 'Guitar', n: 'Open G (D G D G B D)', s: [38, 43, 50, 55, 59, 62] },
-    { g: 'Guitar', n: 'DADGAD', s: [38, 45, 50, 55, 57, 62] }, { g: 'Ukulele', n: 'Chuẩn (G C E A)', s: [67, 60, 64, 69] }, { g: 'Ukulele', n: 'Low G (G C E A)', s: [55, 60, 64, 69] },
-    { g: 'Ukulele', n: 'Baritone (D G B E)', s: [50, 55, 59, 64] }, { g: 'Bass', n: '4 dây (E A D G)', s: [28, 33, 38, 43] }, { g: 'Bass', n: '5 dây (B E A D G)', s: [23, 28, 33, 38, 43] },
-    { g: 'Violin', n: 'Violin (G D A E)', s: [55, 62, 69, 76] }, { g: 'Tự do', n: 'Mọi nốt (chromatic)', s: [] },
+    { g: 'Guitar', inst: 'Guitar 6 dây', n: 'Chuẩn', s: [40, 45, 50, 55, 59, 64] }, { g: 'Guitar', inst: 'Guitar 6 dây', n: 'Drop D', s: [38, 45, 50, 55, 59, 64] },
+    { g: 'Guitar', inst: 'Guitar 6 dây', n: 'Hạ nửa cung', s: [39, 44, 49, 54, 58, 63], flat: true }, { g: 'Guitar', inst: 'Guitar 6 dây', n: 'Open G', s: [38, 43, 50, 55, 59, 62] },
+    { g: 'Guitar', inst: 'Guitar 6 dây', n: 'DADGAD', s: [38, 45, 50, 55, 57, 62] }, { g: 'Ukulele', inst: 'Ukulele', n: 'Chuẩn', s: [67, 60, 64, 69] }, { g: 'Ukulele', inst: 'Ukulele', n: 'Low G', s: [55, 60, 64, 69] },
+    { g: 'Ukulele', inst: 'Ukulele', n: 'Baritone', s: [50, 55, 59, 64] }, { g: 'Bass', inst: 'Bass 4 dây', n: 'Chuẩn', s: [28, 33, 38, 43] }, { g: 'Bass', inst: 'Bass 5 dây', n: 'Chuẩn', s: [23, 28, 33, 38, 43] },
+    { g: 'Violin', inst: 'Violin', n: 'Chuẩn', s: [55, 62, 69, 76] }, { g: 'Tự do', inst: 'Mọi nốt', n: 'Chromatic', s: [] },
   ];
-  const T = { on: false, preset: 0, target: null, hist: [] };
-  $('#t-preset').innerHTML = PRESETS.map((p, i) => `<option value="${i}">${esc(p.g)} · ${esc(p.n)}</option>`).join('');
-  $('#t-preset').addEventListener('change', e => { T.preset = +e.target.value; T.target = null; drawStrings(); });
-  const noteName = m => TT.SHARP[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1);
-  function drawStrings(active, ok) {
-    const p = PRESETS[T.preset];
-    $('#t-strings').innerHTML = p.s.map((m, i) => `<button data-m="${m}" style="--h:${HUE(m)}" class="k ${active === m ? (ok ? 'ok' : 'near') : ''}${T.target === m ? ' near' : ''}">${TT.SHARP[m % 12]}<small>${i + 1} · ${noteName(m)}</small></button>`).join('') || '<p class="muted small">Gảy nốt bất kỳ, TRÒN báo tên nốt và độ lệch.</p>';
+  const T = { on: false, preset: 0, target: null, hist: [], trace: [], done: new Set(), hold: 0, holdT: null, lastSig: 0, cs: null, auto: true, cand: null, candN: 0 };
+  const pName = (m, flat) => (flat ? TT.FLAT : TT.SHARP)[((m % 12) + 12) % 12];
+  const noteName = (m, flat) => pName(m, flat) + (Math.floor(m / 12) - 1);
+  const presetNotes = p => p.s.map(m => pName(m, p.flat)).join(' ');
+  {
+    const groups = [...new Set(PRESETS.map(p => p.g))];
+    $('#t-preset').innerHTML = groups.map(g => `<optgroup label="${esc(g)}">${PRESETS.map((p, i) => p.g !== g ? '' : `<option value="${i}">${esc(p.inst)} · ${esc(p.n)}${p.s.length ? ' (' + esc(presetNotes(p)) + ')' : ''}</option>`).join('')}</optgroup>`).join('');
   }
-  $('#t-strings').addEventListener('click', e => {
-    const b = e.target.closest('button'); if (!b) return; const m = +b.dataset.m;
-    T.target = T.target === m ? null : m; drawStrings();
+  function setPreset(i) {
+    T.preset = i; T.target = null; T.done.clear(); T.trace = []; T.cand = null;
+    const p = PRESETS[i];
+    $('#t-inst').textContent = p.inst; $('#t-kind').textContent = p.n + (p.s.length ? ' · ' + presetNotes(p) : ' · gảy nốt bất kỳ');
+    $('#t-auto').closest('.tn-auto').hidden = !p.s.length;
+    $('#t-tip').textContent = p.s.length ? 'Tự động: TRÒN tự biết bạn đang gảy dây nào. Tắt Tự động rồi chạm một trục để khóa vào dây đó. Kim lệch trái là dây đang thấp, vặn căng lên; lệch phải là cao, nới ra. Dây chuẩn khi kim nằm giữa vạch và chuyển xanh.' : 'Gảy nốt bất kỳ, TRÒN báo tên nốt và độ lệch. Kim lệch trái là thấp, lệch phải là cao; chuyển xanh là chuẩn.';
+    drawHead(); drawDone(); resetMeter();
+  }
+  $('#t-preset').addEventListener('change', e => setPreset(+e.target.value));
+  $('#t-auto').addEventListener('change', e => { T.auto = e.target.checked; if (T.auto) T.target = null; drawHead(); });
+
+  // the head of the instrument: pegs on both sides, strings to the nut; low strings sit nearest the nut on the left
+  const HEAD_W = 400, HEAD_H = 330;
+  function headLayout(n) {
+    const L = Math.ceil(n / 2), R = n - L, pos = [];
+    const ys = k => Array.from({ length: k }, (_, j) => k === 1 ? 170 : 250 - j * (k === 2 ? 110 : 160 / (k - 1)));
+    const yl = ys(L), yr = ys(R);
+    for (let i = 0; i < n; i++) {
+      if (i < L) pos.push({ side: 'l', x: 158, y: yl[i] });
+      else pos.push({ side: 'r', x: 242, y: yr[n - 1 - i] });
+    }
+    return pos;
+  }
+  function drawHead(active, ok) {
+    const p = PRESETS[T.preset], el = $('#t-head');
+    if (!p.s.length) { el.innerHTML = ''; el.hidden = true; return; }
+    el.hidden = false;
+    const n = p.s.length, pos = headLayout(n), nutY = 304, nx = i => 166 + i * (68 / (n - 1));
+    const lock = !T.auto && T.target != null;
+    let svg = `<svg viewBox="0 0 ${HEAD_W} ${HEAD_H}" aria-hidden="true"><defs>
+      <linearGradient id="tnWood" x1="0" x2="1"><stop offset="0" stop-color="#5A2A16"/><stop offset=".5" stop-color="#8A4424"/><stop offset="1" stop-color="#5A2A16"/></linearGradient>
+      <linearGradient id="tnMetal" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#F4F1EC"/><stop offset=".45" stop-color="#A9A39B"/><stop offset=".55" stop-color="#7F7972"/><stop offset="1" stop-color="#E6E1DA"/></linearGradient>
+      <radialGradient id="tnPost"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".6" stop-color="#C9C3BB"/><stop offset="1" stop-color="#6F6962"/></radialGradient></defs>`;
+    svg += `<path d="M150,${nutY} C142,256 122,196 118,130 L116,70 C132,50 162,38 182,22 Q200,8 218,22 C238,38 268,50 284,70 L282,130 C278,196 258,256 250,${nutY} Z" fill="url(#tnWood)" stroke="#E9DCC6" stroke-width="3"/>`;
+    svg += `<path d="M156,${nutY - 6} C150,258 132,200 128,134 L127,78 C142,61 168,50 186,36 Q200,25 214,36 C232,50 258,61 273,78 L272,134 C268,200 250,258 244,${nutY - 6}" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="1.5"/>`;
+    svg += `<rect x="146" y="${nutY + 6}" width="108" height="30" fill="#2A1A12"/>`;
+    // keys and shafts
+    pos.forEach((q, i) => {
+      const m = p.s[i], isAct = active != null ? active === i : (lock && T.target === m), isOk = T.done.has(i) || (isAct && ok);
+      const kx = q.side === 'l' ? 58 : 284, sx0 = q.side === 'l' ? 116 : 284, sx1 = q.side === 'l' ? 104 : 296;
+      const col = isOk ? 'var(--ok)' : isAct ? 'var(--accent)' : null;
+      svg += `<rect x="${Math.min(sx0, sx1)}" y="${q.y - 4}" width="${Math.abs(sx1 - sx0) + (q.side === 'l' ? 0 : 0)}" height="8" fill="url(#tnMetal)"/>`;
+      svg += `<g class="tn-key${isAct ? ' act' : ''}${isOk ? ' ok' : ''}" style="transform-origin:${q.side === 'l' ? kx + 46 : kx + 12}px ${q.y}px"><rect x="${kx}" y="${q.y - 25}" width="58" height="50" rx="22" fill="${col || 'url(#tnMetal)'}" stroke="rgba(0,0,0,.35)" stroke-width="1.5"/>
+        <rect x="${kx + 10}" y="${q.y - 17}" width="16" height="34" rx="8" fill="rgba(255,255,255,${col ? .28 : .55})"/></g>`;
+      svg += `<circle cx="${q.x}" cy="${q.y}" r="11" fill="url(#tnPost)" stroke="rgba(0,0,0,.4)"/><circle cx="${q.x}" cy="${q.y}" r="3.2" fill="#4A4540"/>`;
+    });
+    // strings
+    pos.forEach((q, i) => {
+      const isAct = active != null ? active === i : (lock && T.target === p.s[i]), isOk = T.done.has(i) || (isAct && ok);
+      const w = (2.9 - 1.7 * i / Math.max(1, n - 1)).toFixed(2);
+      svg += `<line x1="${q.x}" y1="${q.y}" x2="${nx(i)}" y2="${nutY}" stroke="${isOk ? 'var(--ok)' : isAct ? 'var(--accent)' : '#D8D2CA'}" stroke-width="${isAct ? +w + 1 : w}" stroke-linecap="round"${isAct ? ' class="tn-str act"' : ''}/>`;
+      svg += `<line x1="${nx(i)}" y1="${nutY}" x2="${nx(i)}" y2="${HEAD_H}" stroke="${isOk ? 'var(--ok)' : isAct ? 'var(--accent)' : '#CFC8BF'}" stroke-width="${w}"/>`;
+    });
+    svg += `<rect x="146" y="${nutY - 3}" width="108" height="9" rx="2" fill="#F2E9D8"/></svg>`;
+    const btns = pos.map((q, i) => {
+      const m = p.s[i], isAct = active != null ? active === i : (lock && T.target === m), isOk = T.done.has(i) || (isAct && ok);
+      const left = (q.side === 'l' ? 26 : HEAD_W - 26) / HEAD_W * 100, top = q.y / HEAD_H * 100;
+      return `<button class="tn-peg${isAct ? ' act' : ''}${isOk ? ' ok' : ''}${lock && T.target === m ? ' lock' : ''}" data-i="${i}" data-m="${m}" style="left:${left}%;top:${top}%;--h:${HUE(m)}" aria-label="Dây ${n - i}, nốt ${noteName(m, p.flat)}${T.done.has(i) ? ', đã chuẩn' : ''}"><b>${pName(m, p.flat)}</b><small>${noteName(m, p.flat).replace(/^[A-G][#b]?/, '')}</small>${T.done.has(i) ? '<svg class="tn-tick" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>' : ''}</button>`;
+    }).join('');
+    el.innerHTML = `<div class="tn-head-in">${svg}${btns}</div>`;
+  }
+  function drawDone() {
+    const p = PRESETS[T.preset], n = p.s.length, d = T.done.size;
+    $('#t-done').innerHTML = !n ? '' : d === n ? `<b class="ok">Cả ${n} dây đã chuẩn.</b> Đàn thôi!` : d ? `Đã chuẩn <b>${d}/${n}</b> dây` : '';
+  }
+  $('#t-head').addEventListener('click', e => {
+    const b = e.target.closest('.tn-peg'); if (!b) return; const m = +b.dataset.m;
+    if (T.auto || T.target !== m) { T.auto = false; $('#t-auto').checked = false; T.target = m; }
+    else { T.target = null; T.auto = true; $('#t-auto').checked = true; }
+    drawHead();
+    if (T.target != null) { $('#t-note').textContent = pName(m, PRESETS[T.preset].flat); const k = kPc(m); $('#t-note').className = 'tn-note ' + k.c; $('#t-note').style.cssText = k.s; }
     if ($('#t-ref').checked) { const a4 = +$('#t-a4').value || 440; const c = ac(), o = c.createOscillator(), g = c.createGain(); o.type = 'triangle'; o.frequency.value = a4 * Math.pow(2, (m - 69) / 12); g.gain.setValueAtTime(0.25, c.currentTime); g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + 2); o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + 2); }
   });
-  function drawDial(cents, ok) {
-    const svg = $('#t-dial'); let s = '';
-    s += `<circle cx="160" cy="160" r="128" fill="none" stroke="${ok ? 'var(--ok)' : 'var(--line)'}" stroke-width="18" style="transition:stroke .2s"/>`;
-    for (let c = -50; c <= 50; c += 5) { const a = (c / 50) * (Math.PI * 0.75) - Math.PI / 2; const r1 = 104, r2 = c % 25 === 0 ? 90 : 96; s += `<line x1="${160 + Math.cos(a) * r1}" y1="${160 + Math.sin(a) * r1}" x2="${160 + Math.cos(a) * r2}" y2="${160 + Math.sin(a) * r2}" stroke="var(--ink3)" stroke-width="${c === 0 ? 3 : 1.5}" stroke-linecap="round"/>`; }
-    if (cents != null) { const a = (clamp(cents, -50, 50) / 50) * (Math.PI * 0.75) - Math.PI / 2; s += `<circle cx="${160 + Math.cos(a) * 128}" cy="${160 + Math.sin(a) * 128}" r="13" fill="${ok ? 'var(--ok)' : 'var(--accent)'}" stroke="var(--paper)" stroke-width="4"/>`; }
-    s += `<text x="${160 + Math.cos(-Math.PI / 2 - Math.PI * 0.75) * 106}" y="${160 + Math.sin(-Math.PI / 2 - Math.PI * 0.75) * 106 + 22}" font-size="12" text-anchor="middle" fill="var(--ink3)">thấp</text><text x="${160 + Math.cos(-Math.PI / 2 + Math.PI * 0.75) * 106}" y="${160 + Math.sin(-Math.PI / 2 + Math.PI * 0.75) * 106 + 22}" font-size="12" text-anchor="middle" fill="var(--ink3)">cao</text>`;
-    svg.innerHTML = s;
+
+  // the pitch trace: newest reading at the top, history drifts down and fades
+  const TRACE_SEC = 3.2, CENTS_SPAN = 50, OK_CENTS = 4;
+  function resetMeter() {
+    $('#t-bubble').hidden = true; $('#t-meter').classList.remove('ok', 'live');
+    $('#t-cents').textContent = T.on ? 'Gảy một dây và để dây ngân' : 'Bật micro rồi gảy một dây'; $('#t-cents').className = 'tn-hint';
+    drawTrace();
+  }
+  function drawTrace() {
+    const cv = $('#t-trace'); if (!cv) return;
+    const r = cv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+    if (!r.width) return;
+    if (cv.width !== Math.round(r.width * dpr) || cv.height !== Math.round(r.height * dpr)) { cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); }
+    const g = cv.getContext('2d'), W = r.width, H = r.height, top = 64, now = performance.now() / 1000;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+    const half = W / 2 - 30, X = c => W / 2 + clamp(c, -CENTS_SPAN, CENTS_SPAN) / CENTS_SPAN * half, Y = t => top + (now - t) * ((H - top - 60) / TRACE_SEC);
+    // in-tune band
+    g.fillStyle = 'rgba(76,199,154,.10)'; g.fillRect(X(-OK_CENTS), 0, X(OK_CENTS) - X(-OK_CENTS), H);
+    g.lineWidth = 3; g.lineCap = 'round'; g.lineJoin = 'round';
+    const pts = T.trace;
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1], b = pts[i]; if (a.c == null || b.c == null || b.t - a.t > 0.25) continue;
+      const age = (now - b.t) / TRACE_SEC; if (age > 1) continue;
+      const okSeg = Math.abs(b.c) <= OK_CENTS;
+      g.strokeStyle = okSeg ? `rgba(76,199,154,${(1 - age).toFixed(3)})` : `rgba(255,106,69,${(1 - age).toFixed(3)})`;
+      g.beginPath(); g.moveTo(X(a.c), Y(a.t)); g.lineTo(X(b.c), Y(b.t)); g.stroke();
+    }
+    return { X, top };
+  }
+  function chime() {
+    try { const c = ac(), o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.value = 1318.5; g.gain.setValueAtTime(0.0001, c.currentTime); g.gain.exponentialRampToValueAtTime(0.12, c.currentTime + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + 0.45); o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + 0.5); } catch (e) { }
+    try { navigator.vibrate && navigator.vibrate(25); } catch (e) { }
   }
   function yin(buf, sr) {
     const N = buf.length, half = Math.floor(N / 2), d = new Float32Array(half);
@@ -1946,32 +2072,69 @@
     const a = d[tau - 1], b = d[tau], c = d[tau + 1]; const p = tau + 0.5 * (a - c) / (a - 2 * b + c || 1e-9);
     return sr / p;
   }
+  function tunerFrame(f, sr) {
+    const now = performance.now() / 1000, p = PRESETS[T.preset];
+    if (!f) {
+      if (now - T.lastSig > 0.25) T.trace.push({ t: now, c: null });
+      if (now - T.lastSig > 1.4 && T.cs != null) { T.cs = null; T.hold = 0; resetMeter(); drawHead(); }
+      return;
+    }
+    T.hist.push(f); if (T.hist.length > 5) T.hist.shift();
+    const fm = [...T.hist].sort((x, y) => x - y)[Math.floor(T.hist.length / 2)];
+    const a4 = +$('#t-a4').value || 440, midiF = 69 + 12 * Math.log2(fm / a4);
+    let target = Math.round(midiF);
+    if (!T.auto && T.target != null) target = T.target;
+    else if (p.s.length) {
+      const near = p.s.reduce((b, m) => Math.abs(m - midiF) < Math.abs(b - midiF) ? m : b, p.s[0]);
+      // switch string only after it wins three frames in a row, so the needle does not jump between neighbours
+      if (T.target == null || near === T.target) { T.target = near; T.candN = 0; }
+      else if (T.cand === near) { if (++T.candN >= 3) { T.target = near; T.candN = 0; T.cs = null; } }
+      else { T.cand = near; T.candN = 1; }
+      target = T.target;
+    }
+    const raw = (midiF - target) * 100;
+    if (Math.abs(raw) > 300) return; // a different note altogether, wait for the string
+    T.lastSig = now;
+    T.cs = T.cs == null ? raw : T.cs + 0.35 * (raw - T.cs);
+    const cents = Math.round(T.cs), ok = Math.abs(cents) <= OK_CENTS;
+    T.trace.push({ t: now, c: T.cs }); while (T.trace.length && now - T.trace[0].t > TRACE_SEC) T.trace.shift();
+    const idx = p.s.indexOf(target);
+    if (ok) { if (T.holdT !== target) { T.holdT = target; T.hold = now; } else if (idx >= 0 && !T.done.has(idx) && now - T.hold > 0.6) { T.done.add(idx); chime(); drawDone(); } }
+    else T.holdT = null;
+    // readouts
+    const nt = $('#t-note'); nt.innerHTML = esc(pName(target, p.flat)) + `<sub>${Math.floor(target / 12) - 1}</sub>`; { const k = kPc(target); nt.className = 'tn-note ' + k.c; nt.style.cssText = k.s; }
+    $('#t-freq').textContent = fm.toFixed(1) + ' Hz · cần ' + (a4 * Math.pow(2, (target - 69) / 12)).toFixed(1) + ' Hz';
+    const meter = $('#t-meter'); meter.classList.add('live'); meter.classList.toggle('ok', ok);
+    const tr = drawTrace();
+    const bub = $('#t-bubble'); bub.hidden = false; $('#t-cval').textContent = ok ? '✓' : (cents > 0 ? '+' : '') + cents;
+    if (tr) { bub.style.left = tr.X(T.cs) + 'px'; }
+    const hint = $('#t-cents');
+    hint.textContent = ok ? 'Chuẩn rồi' : cents < 0 ? (cents < -25 ? 'Thấp nhiều, vặn căng lên' : 'Vặn căng lên chút') : (cents > 25 ? 'Cao nhiều, nới dây ra' : 'Nới ra chút');
+    hint.className = 'tn-hint ' + (ok ? 'ok' : cents < 0 ? 'lo' : 'hi');
+    hint.style.left = tr ? tr.X(T.cs) + 'px' : '50%';
+    drawHead(idx >= 0 ? idx : undefined, ok);
+  }
   $('#t-start').addEventListener('click', async () => {
     if (T.on) { stopTuner(); return; }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
       const c = ac(), src = c.createMediaStreamSource(stream), an = c.createAnalyser(); an.fftSize = 4096; src.connect(an);
-      T.on = true; T.stream = stream; T.an = an; T.buf = new Float32Array(an.fftSize); $('#t-start').textContent = 'Tắt micro';
-      const loop = () => {
-        if (!T.on) return; T.an.getFloatTimeDomainData(T.buf);
-        const f = yin(T.buf, c.sampleRate);
-        if (f) {
-          T.hist.push(f); if (T.hist.length > 5) T.hist.shift(); const fm = [...T.hist].sort((x, y) => x - y)[Math.floor(T.hist.length / 2)];
-          const a4 = +$('#t-a4').value || 440, midiF = 69 + 12 * Math.log2(fm / a4);
-          const p = PRESETS[T.preset]; let target = Math.round(midiF);
-          if (T.target != null) target = T.target; else if (p.s.length) target = p.s.reduce((b, m) => Math.abs(m - midiF) < Math.abs(b - midiF) ? m : b, p.s[0]);
-          const cents = Math.round((midiF - target) * 100), ok = Math.abs(cents) <= 5;
-          $('#t-note').innerHTML = esc(TT.SHARP[((target % 12) + 12) % 12]) + `<sub>${Math.floor(target / 12) - 1}</sub>`; { const k = kPc(target); $('#t-note').className = 't-note ' + k.c; $('#t-note').style.cssText = k.s; }
-          $('#t-freq').textContent = fm.toFixed(1) + ' Hz · cần ' + (a4 * Math.pow(2, (target - 69) / 12)).toFixed(1) + ' Hz';
-          const ce = $('#t-cents'); ce.textContent = ok ? 'Chuẩn rồi' : (cents < 0 ? `Thấp ${-cents} cent, lên dây căng hơn` : `Cao ${cents} cent, nới dây ra`); ce.classList.toggle('ok', ok);
-          drawDial(Math.abs(cents) > 300 ? null : cents, ok); drawStrings(target, ok);
-        }
+      T.on = true; T.stream = stream; T.an = an; T.buf = new Float32Array(an.fftSize); T.lastSig = 0; T.cs = null;
+      $('#t-start').innerHTML = '<svg class="ic"><use href="#i-mic"/></svg>Tắt micro'; $('#t-start').classList.remove('primary');
+      resetMeter();
+      let last = 0;
+      const loop = ts => {
+        if (!T.on) return;
+        if (ts - last > 30) { last = ts; T.an.getFloatTimeDomainData(T.buf); tunerFrame(yin(T.buf, c.sampleRate), c.sampleRate); }
+        else drawTrace();
         T.raf = requestAnimationFrame(loop);
       };
-      loop();
+      T.raf = requestAnimationFrame(loop);
     } catch (e) { toast('Không mở được micro. Hãy cho phép quyền micro, hoặc mở TRÒN trong tab riêng.', 4500); }
   });
-  function stopTuner() { if (!T.on) return; T.on = false; cancelAnimationFrame(T.raf); T.stream.getTracks().forEach(t => t.stop()); $('#t-start').textContent = 'Bật micro'; }
+  function stopTuner() { if (!T.on) return; T.on = false; cancelAnimationFrame(T.raf); T.stream.getTracks().forEach(t => t.stop()); $('#t-start').innerHTML = '<svg class="ic"><use href="#i-mic"/></svg>Bật micro'; $('#t-start').classList.add('primary'); T.cs = null; resetMeter(); drawHead(); }
+  setPreset(0);
+  window.addEventListener('resize', () => { if (curView === 'tuner') drawTrace(); });
 
   // ======================================================================
   // METRONOME
@@ -2119,7 +2282,7 @@
   document.documentElement.dataset.theme = theme;
   $('#theme').addEventListener('click', () => { const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = t; store.set('theme', t); });
   initDB(); initCommunity();
-  drawStrings(); drawDial(null, false); drawDots(); setBpm(90); renderRecents();
+  drawDots(); setBpm(90); renderRecents();
   const startView = Object.keys(HASH).find(k => '#' + HASH[k] === location.hash); if (startView && startView !== 'compose') go(startView, true);
   window.addEventListener('hashchange', () => { const v = Object.keys(HASH).find(k => '#' + HASH[k] === location.hash); if (v) go(v, true); });
   window.TRON = { openSong, S, analyzeBuffer, renderTheory, go, DBS, refreshDB, get LIB() { return LIB; } };

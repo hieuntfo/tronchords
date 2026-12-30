@@ -23,7 +23,7 @@ async def main():
         await pg.click('#p-play'); await pg.click('#p-restart'); print('restart t:', await pg.inner_text('#p-time'))
         await pg.click('#strip .sc >> nth=20'); await pg.wait_for_timeout(100); print('jump t:', await pg.evaluate('TRON.S.curCi'), await pg.inner_text('#p-time'))
         await pg.click('#p-count'); await pg.click('#p-restart'); await pg.click('#p-play'); await pg.wait_for_timeout(500); print('count-in shows:', await pg.get_attribute('#p-play','data-state')); await pg.wait_for_timeout(2500); print('after count playing:', not await pg.evaluate('document.querySelector("#p-play").dataset.state==="play"')); await pg.click('#p-play'); await pg.click('#p-count')
-        await pg.click('[data-ly=open]'); await pg.fill('#ly-in', LY); await pg.click('#ly-sync'); await pg.wait_for_timeout(1500)
+        await pg.click('[data-ly=open]'); await pg.fill('#ly-in', LY); await pg.click('#ly-tap'); await pg.wait_for_timeout(1500)
         for i in range(6): await pg.keyboard.press('Space'); await pg.wait_for_timeout(1300 if i!=1 else 9000)
         await pg.wait_for_timeout(400)
         print('lyrics model:', await pg.evaluate('TRON.S.song.lyrics.map(l=>(l.sec?"|":"")+(l.label||"")+":"+l.text.slice(0,12))'))

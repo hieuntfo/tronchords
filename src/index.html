@@ -213,18 +213,28 @@
 
 <!-- ================= TUNER ================= -->
 <section id="v-tuner" class="view">
-  <div class="tuner">
-    <div class="tuner-dial"><svg id="t-dial" viewBox="0 0 320 320" aria-hidden="true"></svg>
-      <div class="t-center"><div id="t-note" class="t-note">–</div><div id="t-freq" class="t-freq">Bật micro để lên dây</div><div id="t-cents" class="t-cents"></div></div></div>
-    <div class="tuner-side">
-      <h2>Lên dây</h2>
-      <p class="muted">Gảy từng dây và để dây ngân. Vòng chuyển xanh khi lệch dưới 5 cent.</p>
-      <label class="lbl" for="t-preset">Nhạc cụ và kiểu lên dây</label>
-      <select id="t-preset" class="input"></select>
-      <div class="strings" id="t-strings"></div>
-      <div class="row wrap"><button class="btn primary" id="t-start"><svg class="ic"><use href="#i-mic"/></svg>Bật micro</button><label class="chk"><input type="checkbox" id="t-ref"> Phát nốt mẫu khi chạm dây</label></div>
-      <p class="muted small">Chạm một dây để khóa vào dây đó. A4 = <input type="number" id="t-a4" value="440" min="415" max="466" class="num" aria-label="Tần số A4"> Hz</p>
+  <div class="tn" id="tn">
+    <div class="tn-top">
+      <label class="tn-pick"><span class="tn-pick-l" id="t-inst">Guitar 6 dây</span><span class="tn-pick-s" id="t-kind">Chuẩn · E A D G B E</span>
+        <select id="t-preset" aria-label="Nhạc cụ và kiểu lên dây"></select></label>
+      <label class="tn-auto" title="Tự nhận dây đang gảy"><span>TỰ ĐỘNG</span><input type="checkbox" id="t-auto" checked role="switch"><i aria-hidden="true"></i></label>
     </div>
+    <div class="tn-meter" id="t-meter">
+      <canvas id="t-trace" aria-hidden="true"></canvas>
+      <span class="tn-flat" aria-hidden="true">♭</span><span class="tn-sharp" aria-hidden="true">♯</span>
+      <div class="tn-bubble" id="t-bubble" hidden><b id="t-cval">0</b></div>
+      <div class="tn-hint" id="t-cents" aria-live="polite">Bật micro rồi gảy một dây</div>
+      <div class="tn-target"><div id="t-note" class="tn-note">–</div></div>
+      <div class="tn-freq" id="t-freq">Gảy từng dây, để dây ngân</div>
+    </div>
+    <div class="tn-head" id="t-head"></div>
+    <div class="tn-done" id="t-done" aria-live="polite"></div>
+    <div class="tn-foot">
+      <button class="btn primary lg" id="t-start"><svg class="ic"><use href="#i-mic"/></svg>Bật micro</button>
+      <label class="chk"><input type="checkbox" id="t-ref"> Phát nốt mẫu khi chạm dây</label>
+      <label class="chk">A4 = <input type="number" id="t-a4" value="440" min="415" max="466" class="num" aria-label="Tần số A4"> Hz</label>
+    </div>
+    <p class="tn-tip" id="t-tip">Tự động: TRÒN tự biết bạn đang gảy dây nào. Tắt Tự động rồi chạm một trục để khóa vào dây đó. Kim lệch trái là dây đang thấp, vặn căng lên; lệch phải là cao, nới ra. Dây chuẩn khi kim nằm giữa vạch và chuyển xanh.</p>
   </div>
 </section>
 
@@ -334,6 +344,8 @@
         <li><b>Dán lời dạng LRC</b> (dòng có <code>[phút:giây]</code> ở đầu): khớp luôn.</li>
         <li><b>Tự bấm theo nhạc:</b> khi muốn tự khớp bằng tay, nhạc phát từ đầu, bấm phím cách khi mỗi câu bắt đầu.</li>
         <li>Dòng trống hoặc dòng "ĐK:", "[Chorus]" tách đoạn. Câu lặp lại nhiều lần được coi là điệp khúc.</li>
+        <li><b>Đoạn hát lặp:</b> ghi <code>(x2)</code> sau câu cuối của đoạn, hoặc một dòng <code>Lặp lại ĐK</code>, TRÒN viết đoạn đó ra đủ số lần. Nếu lời chỉ ghi một lần mà ca sĩ hát lặp, hoặc hát các câu theo thứ tự khác lời đã dán, TRÒN nghe ra và tự xếp lại lời đúng thứ tự hát.</li>
+        <li>Khi phát, chữ đang hát sáng dần theo giọng, hợp âm đổi đúng trên chữ đó.</li>
         <li>Câu nào lệch: bấm mốc giờ cuối câu để chỉnh. Cả bài lệch: nút Sớm hơn / Muộn hơn ở đầu bản soạn.</li>
       </ul>
       <p class="muted small">Lời chỉ lưu trên máy bạn để bạn tự tập, TRÒN không đăng lời bài hát lên đâu cả.</p>
@@ -360,7 +372,7 @@
 
       <h3 id="g-congcu">Lên dây, máy nhịp, nhạc lý</h3>
       <ul>
-        <li><b>Lên dây:</b> chọn nhạc cụ, bấm Bật micro, gảy từng dây. Chạm một dây để khóa vào dây đó.</li>
+        <li><b>Lên dây:</b> chọn nhạc cụ, bấm Bật micro, gảy từng dây. Chế độ Tự động biết bạn đang gảy dây nào; tắt đi rồi chạm một trục để khóa vào dây đó. Kim lệch trái là thấp (vặn căng lên), lệch phải là cao (nới ra), chuyển xanh là chuẩn và dây đó được đánh dấu.</li>
         <li><b>Máy nhịp:</b> chỉnh BPM hoặc gõ nhịp. Phím cách để bật, tắt.</li>
         <li><b>Nhạc lý:</b> tra hợp âm, âm giai trên cần đàn, vòng quãng 5 có màu, quãng, tìm tên hợp âm từ các phím bạn bấm, bảng capo.</li>
       </ul>
@@ -375,7 +387,7 @@
       </tbody></table>
 
       <h3 id="g-hoi">Câu hỏi thường gặp</h3>
-      <details><summary>Máy soạn đúng đến đâu?</summary><p>Với bài nhạc tổng hợp có đáp án, máy đúng khoảng 94–95% hợp âm trưởng, thứ và khoảng 86–90% khi tính cả loại hợp âm (7, m7, maj7, sus4). Bài thu thật có giọng hát, phối khí dày sẽ thấp hơn, vì vậy chỗ chưa chắc đều được đánh dấu.</p></details>
+      <details><summary>Máy soạn đúng đến đâu?</summary><p>Với bài nhạc tổng hợp có đáp án, máy đúng khoảng 92% nốt gốc hợp âm và khoảng 86% khi tính cả loại hợp âm (7, m7, maj7, sus4). Với 79 bài thu thật có giọng hát và phối khí dày, hợp âm của TRÒN trùng khoảng 77% nốt gốc với một bộ nhận hợp âm chuyên dụng dùng làm mốc so sánh. Chỗ máy chưa chắc đều được đánh dấu và sửa được bằng một chạm.</p></details>
       <details><summary>Tông hiện "Em (hoặc G)" là sao?</summary><p>Hai tông dùng chung bộ hợp âm và cùng hóa biểu. Hợp âm để đàn vẫn đúng.</p></details>
       <details><summary>Đeo tai nghe thì thu micro được không?</summary><p>Không. Micro chỉ nghe được tiếng phát ra loa.</p></details>
       <details><summary>Vì sao video YouTube báo lỗi 153?</summary><p>Khung xem của Claude không cho nhúng trình phát YouTube. Dùng cách 2 bước bằng micro, hoặc mở TRÒN ở tron.vn.</p></details>

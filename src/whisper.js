@@ -108,7 +108,7 @@
       const o = {}; for (let l = 0; l < LAYERS; l++) for (const k of ['decoder.key', 'decoder.value', 'encoder.key', 'encoder.value']) { const pres = r[`present.${l}.${k}`]; o[`past_key_values.${l}.${k}`] = (k.startsWith('encoder') && prevPast) ? prevPast[`past_key_values.${l}.${k}`] : pres; } return o;
     }
     // greedy decoding with timestamps. prompt: token ids of earlier / expected text.
-    async function transcribe(enc, { lang, prompt = [], maxLen = 200, maxInitTs = 50 } = {}) {
+    async function transcribe(enc, { lang, prompt = [], maxLen = 200, maxInitTs = 50, loopGuard = false } = {}) {
       const head = []; if (prompt.length) head.push(PREV, ...prompt.slice(-223));
       head.push(SOT); if (lang && sp[`<|${lang}|>`]) head.push(sp[`<|${lang}|>`]); head.push(TRANS);
       const out = []; let past = null, ids = head, r = null, lastTs = -1;
@@ -130,6 +130,8 @@
         let best = -1, bv = -Infinity; for (let v = forceTs ? TS0 : 0; v < V; v++) if (sc[v] > bv) { bv = sc[v]; best = v; }
         if (best < 0 || best === EOT) break;
         out.push(best); if (best >= TS0) lastTs = best - TS0;
+        // a tiny model on music can loop on one word ("đánh đánh đánh…"): stop and drop the loop
+        if (loopGuard && best < TS0) { const tx = []; for (let q = out.length - 1; q >= 0 && tx.length < 8; q--) if (out[q] < TS0) tx.push(out[q]); if (tx.length === 8 && new Set(tx).size <= 2) { let drop = 0; while (out.length && drop < 8) { if (out.pop() < TS0) drop++; } break; } }
         ids = [best];
       }
       return { tokens: out, promptLen: head.length };

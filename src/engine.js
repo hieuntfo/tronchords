@@ -64,7 +64,7 @@
   const yieldNow = () => new Promise(r => setTimeout(r, 0));
 
   // ---------- main analysis ----------
-  async function analyze(samples, sampleRate, opts = {}) {
+  async function features(samples, sampleRate, opts = {}) {
     const progress = opts.onProgress || (() => {});
     const t0 = Date.now();
     progress(0.02, 'Chuẩn bị âm thanh');
@@ -164,7 +164,7 @@
     if (beats.length < 4) { // fall back to a fixed grid
       const period = 60 / 100; beats = []; for (let t = 0; t < duration; t += period) beats.push(t);
     }
-    if (opts.yield) { progress(0.6, 'Nhận hợp âm'); await yieldNow(); }
+    if (opts.yield) { progress(0.55, 'Gom theo phách'); await yieldNow(); }
 
     // --- beat-synchronous features
     const edges = [0, ...beats.filter(t => t > 0.05), duration];
@@ -181,12 +181,26 @@
       if (cnt) { for (let p = 0; p < 12; p++) { ch[p] /= cnt; bs[p] /= cnt; } en /= cnt; r /= cnt; }
       segs.push({ start: a, end: b, chroma: ch, bass: bs, energy: en, rms: r });
     }
+    return { segs, bpm: beatInfo.bpm, duration, tuning, t0 };
+  }
 
+  const DEC = {
+    // chosen on 79 real songs (JamendoLyrics) against a reference chord recogniser, same gain on every fold:
+    // real mixes change chord far more often than the old sticky settings allowed, and the bass decides a lot
+    stayU: 0.62, stayBar: 0.02, stayHalf: 0.1, stayBeat: 0.2, // chance a chord continues on the next beat (97 states)
+    wC: 24, wB: 4, bassRoot: 0.6, diat: 0.5,                   // emission weights
+    qPrior: { '7': -1.5, 'm7': -1.65, 'maj7': -1.75, 'sus4': -1.95, 'sus2': -2.25, 'dim': -2.25 }, // colour chords only when clear
+    minBeats: 2, mergeN: false,                                // a one-beat chord goes to the neighbour that explains it better
+  };
+  // decode chords from beat-synchronous features; P holds tunable parameters (defaults in DEC)
+  function decode(F, P = {}) {
+    P = Object.assign({}, DEC, P);
+    const segs = F.segs, duration = F.duration, tuning = F.tuning;
     // --- key
     const key = estimateKey(segs);
 
     // --- chord decoding
-    const tpl = buildTemplates();
+    const tpl = buildTemplates(P.qPrior);
     // "no chord" only where the music is really quiet compared with the rest of the song:
     // dense real mixes give flat chroma, and a flat template would otherwise win whole songs
     // and where the chroma is much flatter than is usual for this song (drums only, noise)
@@ -194,26 +208,44 @@
     const flat = s => { let a = 0, q = 0; for (let i = 0; i < 12; i++) { a += s.chroma[i]; q += s.chroma[i] * s.chroma[i]; } return q > 0 ? a / Math.sqrt(12 * q) : 1; };
     const fl = segs.map(flat), flSorted = [...fl].sort((a, b) => a - b), flMed = flSorted[flSorted.length >> 1] || 0.9;
     segs.forEach((s, i) => { s.quiet = s.energy < Math.max(1e-3, 0.12 * enMed); s.flatN = (fl[i] - flMed) / Math.max(0.02, 1 - flMed) > 0.4; });
-    const emis = segs.map(s => emission(s, tpl, key));
+    const emis = segs.map(s => emission(s, tpl, key, P));
     // pass 1: uniform transitions
-    let path = viterbi(emis, tpl.length, () => 0.62);
+    let path = viterbi(emis, tpl.length, () => P.stayU);
     // estimate bar phase from where chords change
     const phase = barPhase(path);
     // pass 2: metrical transitions
     path = viterbi(emis, tpl.length, i => {
       const pos = ((i - phase) % 4 + 4) % 4;
-      return pos === 0 ? 0.45 : pos === 2 ? 0.8 : 0.93;
+      return pos === 0 ? P.stayBar : pos === 2 ? P.stayHalf : P.stayBeat;
     });
 
     // --- refine key from the decoded chords, then decode once more with the refined key
     const key2 = keyFromChords(path.map(i => tpl[i]), segs, key);
     if (key2.root !== key.root || key2.mode !== key.mode) {
       Object.assign(key, key2);
-      const emis2 = segs.map(s => emission(s, tpl, key));
+      const emis2 = segs.map(s => emission(s, tpl, key, P));
       for (let i = 0; i < emis.length; i++) emis[i] = emis2[i];
-      path = viterbi(emis, tpl.length, i => { const pos = ((i - phase) % 4 + 4) % 4; return pos === 0 ? 0.45 : pos === 2 ? 0.8 : 0.93; });
+      path = viterbi(emis, tpl.length, i => { const pos = ((i - phase) % 4 + 4) % 4; return pos === 0 ? P.stayBar : pos === 2 ? P.stayHalf : P.stayBeat; });
     }
 
+    // --- a chord that lasts a single beat between two others is usually a passing note or noise:
+    // give those beats to the neighbour that explains them better (P.minBeats = shortest chord kept)
+    if (P.minBeats > 1) {
+      for (let pass = 0; pass < 2; pass++) {
+        let i = 0;
+        while (i < path.length) {
+          let j = i; while (j + 1 < path.length && path[j + 1] === path[i]) j++;
+          const len = j - i + 1;
+          if (len < P.minBeats && (i > 0 || j < path.length - 1)) {
+            const a = i > 0 ? path[i - 1] : -1, b = j < path.length - 1 ? path[j + 1] : -1;
+            let sa = 0, sb = 0; for (let k = i; k <= j; k++) { if (a >= 0) sa += emis[k][a]; if (b >= 0) sb += emis[k][b]; }
+            const pick = a < 0 ? b : b < 0 ? a : (sa >= sb ? a : b);
+            if (tpl[path[i]].root >= 0 || P.mergeN) for (let k = i; k <= j; k++) path[k] = pick;
+          }
+          i = j + 1;
+        }
+      }
+    }
     // --- assemble chord segments
     const chords = [];
     for (let i = 0; i < segs.length; i++) {
@@ -246,16 +278,24 @@
       out.push(c);
     }
 
-    const bpm = beatInfo.bpm;
-    progress(1, 'Xong');
+    const bpm = F.bpm;
     return {
       version: 'tron-engine 0.1',
       duration, bpm: Math.round(bpm), tuningCents: Math.round(tuning * 100),
       key: key.name, keyRoot: key.root, keyMode: key.mode,
       beats: segs.map(s => s.start), barPhase: phase,
       chords: out.map(c => ({ start: +c.start.toFixed(3), end: +c.end.toFixed(3), name: c.name, root: c.root, quality: c.quality, confidence: +c.confidence.toFixed(2), alternatives: c.alternatives, beatCount: c.beats.length, firstBeat: c.beats[0] })),
-      ms: Date.now() - t0,
+      ms: Date.now() - F.t0,
     };
+  }
+
+  async function analyze(samples, sampleRate, opts = {}) {
+    const progress = opts.onProgress || (() => {});
+    const F = await features(samples, sampleRate, opts);
+    if (opts.yield) { progress(0.6, 'Nhận hợp âm'); await yieldNow(); }
+    const r = decode(F, opts.params);
+    progress(1, 'Xong');
+    return r;
   }
 
   function onsetEnvelope(y, sr) {
@@ -377,7 +417,7 @@
     return best;
   }
 
-  function buildTemplates() {
+  function buildTemplates(qPrior) {
     const tpl = [];
     for (let r = 0; r < 12; r++) for (const Q of QUALS) {
       const v = new Float64Array(12);
@@ -389,7 +429,7 @@
         }
       });
       const nrm = Math.hypot(...v); for (let i = 0; i < 12; i++) v[i] /= nrm;
-      tpl.push({ name: PC[r] + Q.q, root: r, q: Q.q, iv: Q.iv, v, prior: Q.prior });
+      tpl.push({ name: PC[r] + Q.q, root: r, q: Q.q, iv: Q.iv, v, prior: qPrior && qPrior[Q.q] != null ? qPrior[Q.q] : Q.prior });
     }
     tpl.push({ name: 'N', root: -1, q: 'N', iv: [], v: new Float64Array(12).fill(1 / Math.sqrt(12)), prior: -1.5 });
     return tpl;
@@ -410,7 +450,7 @@
     return 0;
   }
 
-  function emission(seg, tpl, key) {
+  function emission(seg, tpl, key, P = DEC) {
     const c = seg.chroma, b = seg.bass;
     const nc = Math.hypot(...c) || 1e-9, nb = Math.max(...b) || 1e-9;
     const e = new Float64Array(tpl.length);
@@ -424,9 +464,9 @@
         bassTerm = b[t.root] / nb; // bass on the root
         // bass on another chord tone is fine (inversion), off-chord bass penalised mildly
         let bestOther = 0; for (const iv of t.iv) bestOther = Math.max(bestOther, b[(t.root + iv) % 12] / nb);
-        bassTerm = 0.7 * bassTerm + 0.3 * bestOther;
+        bassTerm = P.bassRoot * bassTerm + (1 - P.bassRoot) * bestOther;
       }
-      e[k] = 14 * s + 1.4 * bassTerm + t.prior + diatonicBonus(t, key);
+      e[k] = P.wC * s + P.wB * bassTerm + t.prior + P.diat * diatonicBonus(t, key);
       if (t.root < 0) e[k] = quiet ? 20 : 14 * s + t.prior - (seg.flatN ? 0 : 6);
     }
     return e;
@@ -482,6 +522,6 @@
     });
   }
 
-  const api = { analyze, PC, QUALS, liveChroma, matchChord, buildTemplates, makeFFT };
+  const api = { analyze, features, decode, PC, QUALS, liveChroma, matchChord, buildTemplates, makeFFT };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TronEngine = api;
 })(typeof self !== 'undefined' ? self : this);

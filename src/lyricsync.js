@@ -32,7 +32,7 @@
     return out;
   }
   // weights chosen on 59 songs of JamendoLyrics (cross-validated), checked on 20 held-out songs
-  const DEF = { fps: 25, eps: 0.03, wv: 0.5, wd: 1.2, wdHold: 0.25, wo: 1.0, kIn: 0.35, gIn: 1.0, kLine: 0.0, gLine: 0.0, maxSyl: 0.9, rateIters: 2, wa: 1.0, anSigma: 0.25, anCap: 9, anShift: 0, wAtt: 0.25, attLo: -2, attHi: 4, attBias: 0, attShift: 0.35 };
+  const DEF = { fps: 25, eps: 0.03, wv: 0.5, wd: 1.2, wdHold: 0.25, wo: 1.0, kIn: 0.35, gIn: 1.0, kLine: 0.0, gLine: 0.0, maxSyl: 0.9, rateIters: 2, wa: 1.0, anSigma: 0.25, anCap: 9, anShift: 0, wAtt: 0.25, attLo: -2, attHi: 4, attBias: 0, attShift: 0.35, repPen: 20 };
   function resample(a, fpsIn, fpsOut, mode) {
     const r = fpsIn / fpsOut, T = Math.floor(a.length / r), o = new Float32Array(T);
     for (let t = 0; t < T; t++) { const s = Math.floor(t * r), e = Math.max(s + 1, Math.floor((t + 1) * r)); let v = mode === 'max' ? 0 : 0; for (let i = s; i < e && i < a.length; i++) v = mode === 'max' ? Math.max(v, a[i]) : v + a[i]; o[t] = mode === 'max' ? v : v / (e - s); }
@@ -144,6 +144,167 @@
   function toChordPro(rows, name = x => x) {
     return rows.map(r => r.kind === 'chords' ? r.chords.map(c => `[${name(c)}]`).join(' ') : (r.sec ? '\n' : '') + r.segs.map(s => s.chords.map(c => `[${name(c)}]`).join('') + s.text).join(' ')).join('\n').trim();
   }
-  const api = { syllables, words, align, placeChords, toChordPro, isVietnamese, DEF };
+
+  // ---------- repeats the lyrics leave out ----------
+  // Explicit marks first: "(x2)" after a line or alone repeats its block; "Lặp lại ĐK", "ĐK x2", "(ĐK)",
+  // or an "ĐK:" header with nothing under it writes the chorus out again. Returns the text with every
+  // repeat written out, so each sung line has its own row.
+  const CH_WORD = '(?:đk|dk|đ\\.k|điệp khúc|diep khuc|chorus|refrain|hook)';
+  const RE_TIMES = /^[([]?\s*[x×]\s*([2-4])\s*[)\]]?$/i;
+  const RE_TAIL = /\s*(?:[([]\s*[x×]\s*([2-4])\s*[)\]]|\s[x×]\s*([2-4]))\s*$/i;
+  const RE_REF = new RegExp('^[([]?\\s*(?:(lặp lại|lap lai|hát lại|nhắc lại|quay lại|repeat|back to)\\s+)?' + CH_WORD + '\\s*(?:[x×]\\s*([2-4]))?\\s*[)\\]]?\\s*(:)?\\s*$', 'i');
+  const RE_HEAD = /^\[?\s*([^\]:\d]+?)\s*\d*\s*\]?\s*:?\s*$/;
+  const isChorusHead = t => { const m = RE_REF.exec(t); return !!m; };
+  function expandRepeats(raw) {
+    const L = String(raw).replace(/\r/g, '').split('\n').map(x => x.trim());
+    const blocks = []; let cur = null;
+    const nextLyric = i => { for (let k = i + 1; k < L.length; k++) { if (!L[k]) return null; return L[k]; } return null; };
+    for (let i = 0; i < L.length; i++) {
+      let t = L[i];
+      if (!t) { cur = null; continue; }
+      let m = RE_TIMES.exec(t);
+      if (m) { const b = cur || blocks[blocks.length - 1]; if (b && !b.ref) b.times = +m[1]; continue; }
+      m = RE_REF.exec(t);
+      if (m) {
+        const nx = nextLyric(i), verb = !!m[1], times = m[2] ? +m[2] : 0, paren = /^\(/.test(t);
+        const header = !verb && !paren && nx && !RE_REF.exec(nx) && !RE_TIMES.exec(nx);
+        if (header) { cur = { head: t, chorus: true, lines: [], times: times || 1 }; blocks.push(cur); continue; }
+        blocks.push({ ref: true, times: times || 1 }); cur = null; continue;
+      }
+      const inl = /^(đk|dk|điệp khúc|diep khuc)\s*[:.]\s*(.+)$/i.exec(t);
+      if (inl) { cur = { head: 'ĐK:', chorus: true, lines: [], times: 1 }; blocks.push(cur); t = inl[2].trim(); }
+      let times = 0; const tail = RE_TAIL.exec(t);
+      if (tail && t.length > tail[0].length) { times = +(tail[1] || tail[2]); t = t.slice(0, t.length - tail[0].length).trim(); }
+      if (!cur) { const h = RE_HEAD.exec(t); cur = { lines: [], times: 1 }; blocks.push(cur); if (h && /^(verse|phiên khúc|phien khuc|pk|bridge|cầu nối|intro|outro|kết|rap|pre-?chorus|tiền điệp khúc)$/i.test(h[1].trim())) { cur.head = t; continue; } }
+      cur.lines.push(t); if (times) cur.times = Math.max(cur.times, times);
+    }
+    const key = b => b.lines.join('|').toLowerCase();
+    const out = [];
+    blocks.forEach((b, bi) => {
+      let src = b;
+      if (b.ref) {
+        src = null;
+        for (let k = bi - 1; k >= 0; k--) if (blocks[k].chorus && blocks[k].lines.length) { src = blocks[k]; break; }
+        if (!src) { const cnt = new Map(); blocks.slice(0, bi).forEach(x => { if (x.lines && x.lines.length) cnt.set(key(x), (cnt.get(key(x)) || 0) + 1); }); let best = null, bn = 1; blocks.slice(0, bi).forEach(x => { if (x.lines && cnt.get(key(x)) > bn) { bn = cnt.get(key(x)); best = x; } }); src = best; }
+        if (!src) return;
+      }
+      if (!src.lines || !src.lines.length) return;
+      for (let r = 0; r < b.times; r++) { out.push(''); if (src.head || src.chorus) out.push(src.head && !RE_REF.exec(src.head) ? src.head : 'ĐK:'); out.push(...src.lines); }
+    });
+    return out.join('\n').replace(/^\n+/, '');
+  }
+  // Repeats nobody marked (the last chorus sung twice but written once, a closing line sung again):
+  // try the likely expansions and keep the one the music supports. Each added word must pay repPen.
+  function blocksOf(idx, lines) { const B = []; idx.forEach((j, k) => { if (k === 0 || (lines[j] && lines[j].sec) || idx[k - 1] !== j - 1) B.push([]); B[B.length - 1].push(j); }); return B; }
+  function expansions(lines) {
+    const n = lines.length, idx = [...Array(n).keys()]; if (n < 2) return [{ name: 'asis', idx }];
+    const norm = t => String(t.text || t).toLowerCase().replace(/[^\p{L}\p{N} ]/gu, '').trim();
+    const B = blocksOf(idx, lines), key = b => b.map(j => norm(lines[j])).join('|'), out = [{ name: 'asis', idx }];
+    const last = B[B.length - 1];
+    if (B.length > 1) { out.push({ name: 'last×2', idx: idx.concat(last) }); out.push({ name: 'last×3', idx: idx.concat(last, last) }); }
+    out.push({ name: 'lastLine×2', idx: idx.concat([n - 1]) });
+    const seen = new Map(); B.forEach((b, i) => { const k = key(b); seen.set(k, (seen.get(k) || []).concat(i)); });
+    for (const occ of seen.values()) if (occ.length > 1) { const bi = occ[occ.length - 1]; if (bi === B.length - 1) continue; out.push({ name: 'chorus×2', idx: B.slice(0, bi + 1).flat().concat(B[bi], B.slice(bi + 1).flat()) }); }
+    return out;
+  }
+  // att rows for an expanded word list: a repeated word reuses the evidence of the word it copies
+  function expandAtt(att, lines, idx) {
+    const W0 = words(lines), wStart = []; W0.forEach((w, i) => { if (wStart[w.line] == null) wStart[w.line] = i; });
+    const map = []; idx.forEach(j => { let k = wStart[j]; while (k != null && k < W0.length && W0[k].line === j) map.push(k++); });
+    if (!att) return { att: null, map };
+    const E = new Float32Array(map.length * att.T), has = new Uint8Array(map.length);
+    map.forEach((src, i) => { E.set(att.E.subarray(src * att.T, (src + 1) * att.T), i * att.T); has[i] = att.has[src]; });
+    return { att: { E, T: att.T, has, fps: att.fps }, map };
+  }
+  function alignBest(voice, onset, fpsIn, lines, opt = {}) {
+    const P = Object.assign({}, DEF, opt), W0 = words(lines);
+    let best = null;
+    for (const c of (opt.noRepeat ? [{ name: 'asis', idx: lines.map((_, i) => i) }] : expansions(lines))) {
+      const L = c.idx.map((j, k) => ({ text: lines[j].text || lines[j], sec: k > 0 && (!!(lines[j] && lines[j].sec) || c.idx[k - 1] !== j - 1) }));
+      const X = expandAtt(opt.att, lines, c.idx);
+      const R = align(voice, onset, fpsIn, L, Object.assign({}, opt, { att: X.att }));
+      const extra = X.map.length - W0.length, score = R.cost + P.repPen * extra;
+      if (!best || score < best.score) best = Object.assign(R, { score, idx: c.idx, expansion: c.name });
+    }
+    return best;
+  }
+
+  // ---------- the order the lines are really sung in ----------
+  // segs: what Whisper heard, [{s, e, text}] in time order. Each heard phrase is matched to the lyric
+  // lines (syllables without tone marks, since a small model often gets tones wrong); one pass of
+  // dynamic programming then walks the lyrics: the next line is free, a line nobody heard costs a
+  // little, going back to an earlier line (a repeat) costs more. Lines with the same words count as one.
+  const plain = t => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(Boolean);
+  function lev(a, b) { const m = a.length, n = b.length; let p = Array.from({ length: n + 1 }, (_, j) => j); for (let i = 1; i <= m; i++) { const c = [i]; for (let j = 1; j <= n; j++) c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); p = c; } return p[n]; }
+  const sylSim = (a, b) => a === b ? 1 : (Math.max(a.length, b.length) >= 2 && lev(a, b) <= 1) ? 0.6 : (a[0] === b[0] && lev(a, b) <= 2) ? 0.25 : -0.5;
+  function localMatch(q, r) {
+    const m = q.length, n = r.length; let best = 0, bi = 0, bj = 0;
+    const H = Array.from({ length: m + 1 }, () => new Float32Array(n + 1)), A = Array.from({ length: m + 1 }, () => new Int16Array(n + 1));
+    for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) {
+      const dg = H[i - 1][j - 1] + sylSim(q[i - 1], r[j - 1]), up = H[i - 1][j] - 0.5, lf = H[i][j - 1] - 0.5, v = Math.max(0, dg, up, lf);
+      H[i][j] = v; A[i][j] = v === 0 ? j : v === dg ? (H[i - 1][j - 1] === 0 ? j - 1 : A[i - 1][j - 1]) : v === up ? A[i - 1][j] : A[i][j - 1];
+      if (v > best) { best = v; bi = i; bj = j; }
+    }
+    return { score: best, a: best ? A[bi][bj] : 0, b: bj };
+  }
+  const ST = { Wm: 4, min: 0.5, minRaw: 3, back: 4, again: 1.5, miss: 0.6, junk: 0.3, look: 14, minHeard: 4, minShare: 0.25 };
+  // how many heard phrases look like some line of the lyrics (to stop listening early when the model hears nothing usable)
+  function heardCount(lines, segs) {
+    const L = lines.map(l => plain(l.text || l)); let n = 0;
+    for (const s of segs || []) { const q = plain(s.text); if (q.length < 3) continue; if (L.some(r => { const m = localMatch(q, r); return m.score >= ST.minRaw && m.score / q.length >= ST.min; })) n++; }
+    return n;
+  }
+  function structure(lines, segs, opt = {}) {
+    const P = Object.assign({}, ST, opt), n = lines.length, ident = lines.map((_, i) => i);
+    const L = lines.map(l => plain(l.text || l)), key = L.map(x => x.join(' ')), cls = key.map(k => key.indexOf(k));
+    const Q = (segs || []).map(s => ({ s: s.s, e: s.e, text: s.text, syl: plain(s.text) })).filter(s => s.syl.length >= 3).sort((a, b) => a.s - b.s || a.e - b.e);
+    if (n < 2 || Q.length < 3) return { order: ident, changed: false, heard: 0 };
+    const sim = Q.map(q => L.map(r => { const m = localMatch(q.syl, r); return { v: m.score / q.syl.length, raw: m.score, a: m.a }; }));
+    const em = (k, j) => { const x = sim[k][j]; return x.v >= P.min && x.raw >= P.minRaw ? -P.Wm * x.v : Infinity; };
+    // same line twice in a row: a duplicate from overlapping listening, or the line sung again
+    // (sung again only if it starts from the same place,
+    // and the new hearing covers most of the line: a few words heard again are more often the model stuck than a repeat
+    const again = (kp, k, j) => Q[k].s >= Q[kp].e - 1 && sim[k][j].a <= sim[kp][j].a && sim[k][j].raw >= 0.6 * L[j].length;
+    const trans = (kp, jp, k, j) => j === jp ? (again(kp, k, j) ? P.back + P.again : 0) : j === jp + 1 ? 0 : j > jp + 1 ? P.miss * (j - jp - 1) : P.back;
+    const K = Q.length, C = Array.from({ length: K }, () => new Float64Array(n).fill(Infinity)), B = Array.from({ length: K }, () => new Int32Array(n).fill(-1));
+    for (let k = 0; k < K; k++) for (let j = 0; j < n; j++) {
+      const e = em(k, j); if (e === Infinity) continue;
+      let best = P.miss * j + P.junk * k + e, arg = -1;
+      for (let kp = k - 1; kp >= 0 && kp >= k - P.look; kp--) for (let jp = 0; jp < n; jp++) {
+        if (C[kp][jp] === Infinity) continue;
+        const c = C[kp][jp] + trans(kp, jp, k, j) + e + P.junk * (k - kp - 1);
+        if (c < best) { best = c; arg = kp * n + jp; }
+      }
+      C[k][j] = best; B[k][j] = arg;
+    }
+    let bk = -1, bj = -1, bc = Infinity;
+    for (let k = 0; k < K; k++) for (let j = 0; j < n; j++) { const c = C[k][j] + P.junk * (K - 1 - k); if (c < bc) { bc = c; bk = k; bj = j; } }
+    if (bk < 0) return { order: ident, changed: false, heard: 0 };
+    const path = []; for (let k = bk, j = bj; k >= 0;) { path.unshift([k, j]); const a = B[k][j]; if (a < 0) break; k = Math.floor(a / n); j = a % n; }
+    const order = []; let prev = -1, prevK = -1;
+    for (const [k, j] of path) {
+      if (prev < 0) { for (let x = 0; x <= j; x++) order.push(x); }
+      else if (j === prev) { if (again(prevK, k, j)) order.push(j); }
+      else if (j > prev) { for (let x = prev + 1; x <= j; x++) order.push(x); }
+      else { let b = j; while (b > 0 && !(lines[b] && lines[b].sec) && b > 0) b--; for (let x = b; x <= j; x++) order.push(x); } // a repeat starts at the top of its section
+      prev = j; prevK = k;
+    }
+    // after the last line heard: still going forward, every later line (nobody heard them, they are still sung);
+    // inside a repeat, the rest of that block, then only later lines whose words have not been sung yet
+    const far = Math.max(...order);
+    if (prev === far) for (let x = prev + 1; x < n; x++) order.push(x);
+    else {
+      const blockEnd = j => { let x = j; while (x + 1 < n && !(lines[x + 1] && lines[x + 1].sec)) x++; return x; };
+      for (let x = prev + 1; x <= blockEnd(prev); x++) order.push(x);
+      // the written ending of the song, unless this repeat has just sung those words
+      let back = order.length - 1; while (back > 0 && order[back] > order[back - 1]) back--;
+      const pass = new Set(order.slice(back).map(x => cls[x]));
+      for (let x = far + 1; x < n; x++) if (!pass.has(cls[x])) { order.push(x); pass.add(cls[x]); }
+    }
+    // trust a new order only when enough of the song was heard
+    const changed = (order.length !== n || order.some((x, i) => x !== i)) && path.length >= Math.max(P.minHeard, P.minShare * n);
+    return { order, changed, heard: path.length, path: path.map(([k, j]) => ({ t: Q[k].s, line: j, text: Q[k].text })) };
+  }
+  const api = { syllables, words, align, alignBest, structure, heardCount, expansions, expandAtt, expandRepeats, placeChords, toChordPro, isVietnamese, DEF };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TronLyricSync = api;
 })(typeof self !== 'undefined' ? self : this);
